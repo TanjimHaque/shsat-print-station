@@ -11,6 +11,7 @@ import errno
 import json
 import logging
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -193,15 +194,37 @@ def main(argv: list[str] | None = None) -> int:
     server = make_server(app, cfg["host"], int(cfg["port"] or 8080))
     app.cfg["port"] = server.server_address[1]
     app.urls = build_urls(cfg["host"], app.cfg["port"])
+
+    # Simple start/stop scripts use these two files.
+    pid_path = os.path.join(config_mod.data_dir(cfg, base), "server.pid")
+    url_path = os.path.join(config_mod.data_dir(cfg, base), "url.txt")
+    try:
+        os.makedirs(os.path.dirname(pid_path), exist_ok=True)
+        with open(pid_path, "w", encoding="utf-8") as fh:
+            fh.write(str(os.getpid()))
+        with open(url_path, "w", encoding="utf-8") as fh:
+            fh.write(app.urls["local"] + "\n")
+    except OSError as exc:
+        log.warning("could not write pid/url files: %s", exc)
+
+    def _terminate(signum, frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _terminate)
+
     banner(app, server)
 
     try:
         server.serve_forever(poll_interval=0.4)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, SystemExit):
         print("\nStopping...")
     finally:
         library.stop()
         server.server_close()
+        try:
+            os.remove(pid_path)
+        except OSError:
+            pass
     return 0
 
 

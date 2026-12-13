@@ -1,0 +1,32 @@
+SHSAT PRINT STATION — QUICK START
+=================================
+
+1. Unzip this folder somewhere permanent (Documents is fine).
+
+2. FIRST TIME ONLY: right-click "Start Print Station.command"
+   and choose Open. When macOS warns, choose Open again.
+   It sets itself up (about a minute) and starts the site.
+
+3. The browser opens the print station. The window that appears
+   shows the address staff should use:
+       Branch:  http://<this-mac-ip>:8080
+       Bonjour: http://<this-mac-name>.local:8080
+   Staff on the branch wifi just open that (or scan the QR in
+   the app's Share button). Nothing to install on their devices.
+
+4. Keep this Mac awake and on the branch wifi while people print.
+
+5. WHEN DONE FOR THE DAY: right-click "Close Print Station.command"
+   and choose Open. It stops the site and deletes the PDFs that were
+   downloaded for printing, so the Mac does not run out of space.
+   Your settings and the library index are kept; the next Start
+   re-downloads only what people actually print.
+
+NOTES
+-----
+- Printer must be added on this Mac first:
+  System Settings > Printers & Scanners > Add Printer.
+- Word/Excel files need LibreOffice to print (PDFs do not).
+- If macOS asks whether Python may accept incoming connections: Allow.
+- If staff cannot reach the page, check they are on the same wifi and
+  the Mac's firewall is allowing incoming connections.

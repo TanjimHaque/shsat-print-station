@@ -18,28 +18,33 @@ sends the job to the Kyocera printer. No more opening files one by one.
 
 ---
 
-## For the branch coordinator (install in 3 steps)
+## For the branch coordinator (two double-clicks)
 
 You need: a Mac on the branch wifi, the Kyocera printer added to macOS, and this
-folder.
+folder. Nothing to install by hand.
 
-1. **Install** — double-click `scripts/install.command`.
-   The first time, macOS may say it is from an unidentified developer. Right-click
-   the file → **Open** → **Open** again. It installs a private Python environment
-   and creates `config.json`.
-2. **Run** — double-click `scripts/start.command`. Your browser opens the print
-   station, and the Terminal window shows the address to share.
-3. **(Optional) Keep it running** — double-click
-   `scripts/install-service.command`. Print Station then starts at login and
-   restarts itself if it quits. The address stays the same while the Mac is
-   awake.
+1. **Start** — right-click **`Start Print Station.command`** → **Open** (and
+   **Open** again on the Gatekeeper warning, first time only).
+   It sets itself up on the first run (about a minute, private Python
+   environment), starts the site in the background, and opens the browser.
+2. **Share** — the window that appears shows the Branch and Bonjour addresses.
+   The same links (plus a QR code for phones) are in the app's **Share** button.
+3. **Close** — when the day is done, right-click
+   **`Close Print Station.command`** → **Open**. It stops the site, deletes the
+   PDFs that were downloaded for printing, and reports how much space was freed.
+   The library index, thumbnails and settings are kept, so the next Start is fast
+   and only re-downloads files people actually print.
 
-To stop the background service later, double-click
-`scripts/uninstall-service.command`.
+Both scripts are safe to run more than once: Start just opens the page if the
+site is already running, and Close is a no-op if it is not.
+
+Prefer the terminal? `scripts/install.command` and `scripts/start.command` still
+work. `scripts/install-service.command` can run it as a login service instead —
+use that **or** Start/Close, not both.
 
 ### Share it with the branch
 
-The Terminal banner shows three addresses:
+The Start window shows three addresses:
 
 ```
 Local:    http://127.0.0.1:8080
@@ -92,12 +97,12 @@ until it is installed.
    that is still queued.
 
 **Typical class set:** select the classwork + answer key, copies `20`,
-double-sided long edge, `1 staple (portrait)`, Send.
+double-sided long edge, staple **Top left**, Send.
 
 ### Admin
 
 The admin page is at `http://127.0.0.1:8080/admin?key=…` — the exact link is
-printed in the Terminal banner and on the banner's `/api/health` response when
+printed in the Start window and on the banner's `/api/health` response when
 opened from the Mac itself. There you can:
 
 - see sync status and the last successful refresh, and force a refresh;
