@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a5f">
+  <meta name="description" content="Print PDFs from the branch cloud folders to the Kyocera printer. Works on the branch wifi.">
+  <title>Print Station</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/><circle cx="18" cy="12" r="0.6" fill="currentColor"/>
+        </svg>
+      </span>
+      <div class="brand-text">
+        <h1>SHSAT Print Station</h1>
+        <p>Fall 2026 · Common Core</p>
+      </div>
+    </div>
+
+    <div class="status-chips" role="status" aria-label="System status">
+      <div class="chip" id="printerChip" title="Printer status">
+        <span class="dot dot--muted" aria-hidden="true"></span>
+        <span class="chip-text">Checking printer…</span>
+      </div>
+      <div class="chip" id="syncChip" title="Library sync status">
+        <span class="dot dot--muted" aria-hidden="true"></span>
+        <span class="chip-text">Checking sync…</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <label class="search" for="searchInput">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input id="searchInput" type="search" placeholder="Search files, folders, tags…" autocomplete="off" spellcheck="false" aria-label="Search files">
+      </label>
+      <button type="button" class="btn btn-ghost" id="shareBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="m8.4 10.8 7.2-3.6M8.4 13.2l7.2 3.6"/></svg>
+        <span class="btn-text">Share</span>
+      </button>
+      <button type="button" class="btn btn-ghost" id="jobsBtn" aria-haspopup="dialog" aria-controls="jobsOverlay">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span class="btn-text">Jobs</span>
+        <span class="badge" id="jobsBadge" hidden>0</span>
+      </button>
+      <a class="icon-btn" id="adminLink" href="/admin" hidden aria-label="Admin settings" title="Admin settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <div class="banners" id="banners" hidden></div>
+
+  <div class="layout">
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Folders and sources">
+      <div class="sidebar-head">
+        <h2>Folders</h2>
+        <button type="button" class="icon-btn sidebar-close" id="sidebarClose" aria-label="Close folders">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="source-tabs" id="sourceTabs" role="group" aria-label="File source"></div>
+      <nav class="folder-tree" id="folderTree" aria-label="Folder tree"></nav>
+      <p class="sidebar-note">Files sync automatically from the shared Drive and Dropbox folders. New files appear here after the next sync.</p>
+    </aside>
+
+    <main class="main" id="main" tabindex="-1">
+      <div class="toolbar">
+        <button type="button" class="btn btn-ghost folders-btn" id="foldersBtn" aria-controls="sidebar" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>Folders</span>
+        </button>
+        <nav class="breadcrumb" id="breadcrumb" aria-label="Breadcrumb"></nav>
+        <div class="view-toggle" id="viewToggle" role="group" aria-label="Layout">
+          <button type="button" class="view-btn" data-view="grid" aria-pressed="true" title="Grid view" aria-label="Grid view">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </button>
+          <button type="button" class="view-btn" data-view="list" aria-pressed="false" title="List view" aria-label="List view">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="tag-filters" id="tagFilters" aria-label="Filter by tag" hidden></div>
+
+      <div class="listbar">
+        <p class="result-count" id="resultCount" aria-live="polite">Loading files…</p>
+        <div class="listbar-actions">
+          <label class="sort" for="sortSelect">
+            <span>Sort</span>
+            <select id="sortSelect">
+              <option value="recent">Newest</option>
+              <option value="name">Name</option>
+              <option value="pages">Pages</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="selectAllBtn">Select all</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="clearSelBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="grid" id="grid" aria-busy="true"></div>
+
+      <div class="empty-state" id="emptyState" hidden>
+        <span class="empty-icon" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 15h6M9 18h4"/></svg>
+        </span>
+        <h2>No files found</h2>
+        <p>No files match — try another folder or search.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Fixed selection bar -->
+  <div class="selection-bar" id="selectionBar" role="region" aria-label="Selected files and print options" hidden>
+    <div class="selection-summary">
+      <span class="selection-count"><span id="selCount">0</span> selected</span>
+      <span class="selection-pages" id="selPages">— pages</span>
+    </div>
+    <div class="selection-actions">
+      <div class="copies-control">
+        <span class="field-label" id="copiesLabel">Copies</span>
+        <div class="presets" id="copyPresets" role="group" aria-labelledby="copiesLabel">
+          <button type="button" class="preset" data-copies="1" aria-pressed="false">1</button>
+          <button type="button" class="preset" data-copies="2" aria-pressed="false">2</button>
+          <button type="button" class="preset" data-copies="5" aria-pressed="false">5</button>
+          <button type="button" class="preset" data-copies="10" aria-pressed="false">10</button>
+          <button type="button" class="preset" data-copies="20" aria-pressed="false">20</button>
+          <button type="button" class="preset" data-copies="25" aria-pressed="false">25</button>
+          <button type="button" class="preset" data-copies="30" aria-pressed="false">30</button>
+        </div>
+        <input class="copies-input" id="selCopies" type="number" min="1" max="99" step="1" inputmode="numeric" placeholder="1" aria-label="Custom copies">
+      </div>
+      <label class="field field--compact" id="duplexField">
+        <span class="field-label">Sides</span>
+        <select id="selDuplex" aria-label="Double or single sided"></select>
+      </label>
+      <label class="field field--compact" id="stapleField">
+        <span class="field-label">Staple</span>
+        <select id="selStaple" aria-label="Staple option"></select>
+      </label>
+      <button type="button" class="btn btn-ghost more-options-btn" id="moreOptionsBtn">More options</button>
+      <label class="field name-field" for="nameInput">
+        <span class="field-label">Who's printing?</span>
+        <input id="nameInput" type="text" maxlength="60" autocomplete="name" placeholder="Optional name">
+      </label>
+      <div class="selection-buttons">
+        <button type="button" class="btn btn-ghost" id="downloadBtn"><span class="btn-label">Download PDF</span></button>
+        <button type="button" class="btn btn-ghost" id="barClearBtn">Clear</button>
+        <button type="button" class="btn btn-primary" id="printBtn">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">Send to printer</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options drawer -->
+  <div class="overlay overlay--drawer" id="optionsOverlay" hidden>
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="optionsTitle">
+      <div class="drawer-head">
+        <div>
+          <h2 id="optionsTitle">Print options</h2>
+          <p class="drawer-sub" id="optionsSub">Finishing options for the selected printer.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Close print options">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <div id="optionsFields" class="options-fields"></div>
+        <div class="option-summary" id="optionsSummary" role="status" aria-live="polite"></div>
+      </div>
+      <div class="drawer-foot">
+        <button type="button" class="btn btn-ghost" id="optionsPreview">Preview</button>
+        <button type="button" class="btn btn-ghost" id="optionsApply">Apply to selection</button>
+        <button type="button" class="btn btn-primary" id="optionsPrint">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">Print now</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jobs drawer -->
+  <div class="overlay overlay--drawer" id="jobsOverlay" hidden>
+    <div class="drawer drawer--jobs" role="dialog" aria-modal="true" aria-labelledby="jobsTitle">
+      <div class="drawer-head">
+        <div>
+          <h2 id="jobsTitle">Print jobs</h2>
+          <p class="drawer-sub">Last 20 jobs · refreshes every 4 seconds</p>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" class="icon-btn" id="jobsRefresh" aria-label="Refresh jobs" title="Refresh">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-close aria-label="Close jobs">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-body" id="jobsList"></div>
+    </div>
+  </div>
+
+  <!-- Share modal -->
+  <div class="overlay" id="shareOverlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="shareTitle">Share the print station</h2>
+          <p class="drawer-sub">Point another phone or laptop at this page.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Close share dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="shareBody"></div>
+    </div>
+  </div>
+
+  <!-- Preview modal -->
+  <div class="overlay" id="previewOverlay" hidden>
+    <div class="modal modal--preview" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+      <div class="modal-head">
+        <div class="preview-heading">
+          <h2 id="previewTitle">Preview</h2>
+          <p class="drawer-sub" id="previewMeta"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Close preview">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="preview-body">
+        <iframe id="previewFrame" title="PDF preview"></iframe>
+      </div>
+      <div class="modal-foot">
+        <a class="btn btn-ghost" id="previewOpen" href="#" target="_blank" rel="noopener">Open in new tab</a>
+        <button type="button" class="btn btn-primary" id="previewPrint">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="btn-label">Print 1</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <div class="sr-only" id="live" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <div class="noscript">This print station needs JavaScript enabled in your browser.</div>
+  </noscript>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+[project]
+name = "print-station"
+version = "1.0.0"
+description = "A small LAN print portal for branch course material"
+requires-python = ">=3.10"
+dependencies = [
+    "pypdf>=5.0",
+    "segno>=1.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.uv]
+package = false

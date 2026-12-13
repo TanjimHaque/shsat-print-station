@@ -1,0 +1,420 @@
+"""Library: sync orchestration, lookup, metadata, thumbnails and merging."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+
+from . import config as config_mod
+from . import convert
+from .sources import drive as drive_source
+from .sources import dropbox as dropbox_source
+from .sources.drive import PATH_SEP
+
+log = logging.getLogger("printstation.library")
+
+PAPERS = [
+    ("Letter", 612, 792),
+    ("Legal", 612, 1008),
+    ("Tabloid", 792, 1224),
+    ("A4", 595, 842),
+    ("A3", 842, 1191),
+    ("Statement", 396, 612),
+]
+
+
+def _paper_from_box(width: float, height: float) -> str:
+    if width > height:
+        width, height = height, width
+    best, best_delta = "Letter", 1e9
+    for name, w, h in PAPERS:
+        delta = abs(width - w) + abs(height - h)
+        if delta < best_delta:
+            best, best_delta = name, delta
+    return best if best_delta < 40 else "Letter"
+
+
+class Library:
+    def __init__(self, cfg: dict, db, base_dir: str):
+        self.cfg = cfg
+        self.db = db
+        self.base = base_dir
+        self.cache = config_mod.cache_dir(cfg, base_dir)
+        self._sync_lock = threading.Lock()
+        self._force = threading.Event()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._locks: dict[str, threading.Lock] = {}
+        self._locks_lock = threading.Lock()
+        self.dropbox_root = self.db.get_setting("dropbox_root")
+
+    # --------------------------------------------------------------- lifecycle
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._loop, name="sync", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    def request_sync(self) -> bool:
+        if self._sync_lock.locked():
+            return False
+        self._force.set()
+        self._wake.set()
+        return True
+
+    def _needs_sync(self) -> bool:
+        ttl = float(self.cfg.get("sync", {}).get("ttl_minutes", 360)) * 60
+        for source in ("drive", "dropbox"):
+            if not self.cfg["sources"][source].get("enabled", True):
+                continue
+            if not self.db.synced_recently(source, ttl):
+                return True
+        return False
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            manual = self._force.is_set()
+            self._force.clear()
+            try:
+                if manual or self._needs_sync():
+                    self.sync_all(force=manual)
+            except Exception:  # noqa: BLE001
+                log.exception("sync loop error")
+            self._wake.wait(45)
+            self._wake.clear()
+
+    # ------------------------------------------------------------------- sync
+    def sync_all(self, force: bool = False) -> dict:
+        if not self._sync_lock.acquire(blocking=False):
+            return {"started": False, "reason": "sync already running"}
+        try:
+            result = {}
+            if self.cfg["sources"]["drive"].get("enabled", True):
+                result["drive"] = self._sync_drive(force)
+            if self.cfg["sources"]["dropbox"].get("enabled", True):
+                result["dropbox"] = self._sync_dropbox(force)
+            return result
+        finally:
+            self._sync_lock.release()
+
+    def _sync_drive(self, force: bool) -> dict:
+        if not force and self.db.synced_recently("drive", self.cfg["sync"]["ttl_minutes"] * 60):
+            return {"skipped": True}
+        log.info("drive sync: crawling shared folder")
+        self.db.set_sync("drive", "syncing", started=True, detail="crawling folders")
+        last = {"opened": 0, "folders": 0, "files": 0}
+
+        def progress(opened, folders, files):
+            last.update(opened=opened, folders=folders, files=files)
+            if opened % 40 == 0:
+                self.db.set_sync("drive", "syncing",
+                                detail=f"{opened} folders scanned, {files} files found")
+
+        try:
+            files, folders, errors = drive_source.crawl(self.cfg, on_progress=progress)
+            if not files and errors:
+                raise RuntimeError("; ".join(errors[:3]))
+            self.db.replace_source("drive", files, folders)
+            detail = f"{len(files)} files in {len(folders)} folders"
+            if errors:
+                detail += f" ({len(errors)} folder errors)"
+            self.db.set_sync("drive", "ok", detail=detail)
+            log.info("drive sync ok: %s", detail)
+            return {"files": len(files), "folders": len(folders), "errors": errors}
+        except Exception as exc:  # noqa: BLE001
+            log.exception("drive sync failed")
+            self.db.set_sync("drive", "error", error=str(exc))
+            return {"error": str(exc)}
+
+    def _sync_dropbox(self, force: bool) -> dict:
+        if not force and self.db.synced_recently("dropbox", self.cfg["sync"]["ttl_minutes"] * 60):
+            return {"skipped": True}
+        log.info("dropbox sync: downloading shared folder")
+        self.db.set_sync("dropbox", "syncing", started=True, detail="downloading folder zip")
+        try:
+            result = dropbox_source.sync(self.cfg, self.cache)
+            files = result["files"]
+            folders = dropbox_source.build_folders(files, result["label"])
+            self.db.replace_source("dropbox", files, folders)
+            root_rel = os.path.relpath(result["root"], self.base)
+            self.db.set_setting("dropbox_root", root_rel)
+            self.dropbox_root = root_rel
+            self._cleanup_dropbox_roots(keep=os.path.basename(result["root"]))
+            self.db.set_sync("dropbox", "ok", detail=f"{len(files)} files")
+            log.info("dropbox sync ok: %d files", len(files))
+            return {"files": len(files)}
+        except Exception as exc:  # noqa: BLE001
+            log.exception("dropbox sync failed")
+            self.db.set_sync("dropbox", "error", error=str(exc))
+            return {"error": str(exc)}
+
+    def _cleanup_dropbox_roots(self, keep: str) -> None:
+        base = os.path.join(self.cache, "dropbox")
+        try:
+            entries = sorted(os.listdir(base), reverse=True)
+        except OSError:
+            return
+        keep_marked = 0
+        for entry in entries:
+            if entry.startswith(".") or entry == keep:
+                continue
+            keep_marked += 1
+            if keep_marked > 1:
+                shutil.rmtree(os.path.join(base, entry), ignore_errors=True)
+
+    # ------------------------------------------------------------------ status
+    def status(self) -> dict:
+        return self.db.sync_status()
+
+    def query(self, source: str = "all", folder: str | None = None,
+              q: str | None = None, sort: str = "recent") -> dict:
+        sources = None
+        if source in ("drive", "dropbox"):
+            sources = [source]
+        files = self.db.all_files(sources)
+        all_for_counts = files
+
+        if folder:
+            prefix = folder + PATH_SEP
+            files = [f for f in files if f["folder_path"] == folder or f["folder_path"].startswith(prefix)]
+        if q:
+            needle = q.strip().lower()
+            files = [
+                f for f in files
+                if needle in (f["name"] or "").lower() or needle in (f["folder_path"] or "").lower()
+            ]
+
+        if sort == "name":
+            files.sort(key=lambda f: (f["name"] or "").lower())
+        elif sort == "pages":
+            files.sort(key=lambda f: f["pages"] or 0, reverse=True)
+        else:
+            files.sort(key=lambda f: (f["modified"] or "", (f["name"] or "").lower()), reverse=True)
+
+        folder_list = self.db.all_folders()
+        counts: dict[str, int] = {}
+        for f in all_for_counts:
+            counts[f["folder_path"]] = counts.get(f["folder_path"], 0) + 1
+        folders = []
+        for d in folder_list:
+            path = d["path"]
+            total = sum(
+                n for p, n in counts.items()
+                if p == path or p.startswith(path + PATH_SEP)
+            )
+            folders.append(
+                {
+                    "id": d["id"],
+                    "source": d["source"],
+                    "path": path,
+                    "parent_path": d["parent_path"],
+                    "name": d["name"],
+                    "depth": d["depth"],
+                    "file_count": total,
+                }
+            )
+
+        out_files = []
+        converter = self.conversion_available()
+        for f in files:
+            src = f["source"]
+            needs_conversion = self._needs_conversion(f)
+            printable = bool(f["printable"])
+            why = f["why"]
+            if needs_conversion and not converter:
+                printable = False
+                why = "Word/Office file - install LibreOffice to print it"
+            elif needs_conversion:
+                why = None
+            label = (
+                self.cfg["sources"]["drive"].get("label", "Drive")
+                if src == "drive"
+                else self.cfg["sources"]["dropbox"].get("label", "Dropbox")
+            )
+            out_files.append(
+                {
+                    "id": f["id"],
+                    "source": src,
+                    "remote_id": f["remote_id"],
+                    "name": f["name"],
+                    "folder_path": f["folder_path"],
+                    "folder_name": f["folder_name"],
+                    "source_label": label,
+                    "printable": printable,
+                    "why": why,
+                    "pages": f["pages"],
+                    "size": f["size"],
+                    "modified": f["modified"],
+                    "mime": f["mime"],
+                    "tags": self.tags(f["name"], f["folder_path"]),
+                    "thumb": f"/api/thumb/{src}/{f['remote_id']}",
+                    "download": f"/api/download/{src}/{f['remote_id']}",
+                }
+            )
+        pages = sum(f["pages"] or 0 for f in files)
+        return {
+            "files": out_files,
+            "folders": folders,
+            "counts": {"files": len(files), "pages": pages},
+            "sync": self.status(),
+            "total": len(files),
+        }
+
+    @staticmethod
+    def tags(name: str, folder_path: str) -> list[str]:
+        tags: list[str] = []
+        text = f"{folder_path} {name}"
+        upper = name.upper()
+        if re.search(r"\bclasswork\b", text, re.I) or re.search(r"(^|[^A-Z])CW([^A-Z]|$)", upper):
+            tags.append("Classwork")
+        if re.search(r"\bhomework\b", text, re.I) or re.search(r"(^|[^A-Z])HW([^A-Z]|$)", upper):
+            tags.append("Homework")
+        if re.search(r"\bworkshop\b", text, re.I) or re.search(r"(^|[^A-Z])WS([^A-Z]|$)", upper):
+            tags.append("Workshop")
+        if re.search(r"answer|\bAK\b", text, re.I):
+            tags.append("Answers")
+        if re.search(r"\bpast\b", folder_path, re.I):
+            tags.append("Past")
+        grade = re.search(r"grade\s*(\d+)", text, re.I) or re.search(r"(\d)(?:st|nd|rd|th)\s*gr", text, re.I)
+        if grade:
+            tags.append(f"Grade {grade.group(1)}")
+        week = re.search(r"week\s*(\d+)", text, re.I)
+        if week:
+            tags.append(f"Week {week.group(1)}")
+        for subject in ("ELA", "Math", "Writing"):
+            if re.search(rf"\b{subject}\b", text, re.I):
+                tags.append(subject)
+        seen: set[str] = set()
+        ordered = [t for t in tags if not (t in seen or seen.add(t))]
+        return ordered[:6]
+
+    # ------------------------------------------------------------- file access
+    def _abs_path(self, row: dict) -> str:
+        if row["source"] == "dropbox":
+            if not self.dropbox_root:
+                raise RuntimeError("Dropbox library not downloaded yet; refresh the library.")
+            return os.path.join(self.base, self.dropbox_root, row["rel_path"])
+        return os.path.join(self.cache, row["rel_path"])
+
+    def _lock_for(self, key: str) -> threading.Lock:
+        with self._locks_lock:
+            return self._locks.setdefault(key, threading.Lock())
+
+    def ensure_cached(self, row: dict) -> str:
+        path = self._abs_path(row)
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            return path
+        if row["source"] != "drive":
+            raise RuntimeError("That file is missing from the downloaded copy; refresh the library.")
+        with self._lock_for(row["id"]):
+            if os.path.exists(path) and os.path.getsize(path) > 0:
+                return path
+            drive_source.download(row, path)
+            self.db.update_file_meta(row["id"], row.get("pages"))
+        return path
+
+    @staticmethod
+    def _needs_conversion(row: dict) -> bool:
+        ext = (row.get("ext") or "").lower()
+        mime = (row.get("mime") or "").lower()
+        return ext in convert.OFFICE_EXTS and mime != "application/pdf"
+
+    def conversion_available(self) -> bool:
+        return convert.conversion_available()
+
+    def ensure_pdf(self, row: dict) -> str:
+        """Return a PDF path for the row, converting Office files on demand."""
+        if not self._needs_conversion(row):
+            return self.ensure_cached(row)
+        digest = hashlib.sha1(("pdf:" + row["id"]).encode("utf-8")).hexdigest()
+        out = os.path.join(self.cache, "converted", digest + ".pdf")
+        if os.path.exists(out) and os.path.getsize(out) > 0:
+            return out
+        with self._lock_for("convert:" + row["id"]):
+            if os.path.exists(out) and os.path.getsize(out) > 0:
+                return out
+            src = self.ensure_cached(row)
+            convert.convert_to_pdf(src, out)
+            self.db.update_file_meta(row["id"], row.get("pages"))
+        return out
+
+    def meta(self, row: dict) -> dict:
+        path = self.ensure_pdf(row)
+        pages = row.get("pages")
+        paper = "Letter"
+        try:
+            from pypdf import PdfReader
+
+            reader = PdfReader(path, strict=False)
+            if reader.is_encrypted:
+                try:
+                    reader.decrypt("")
+                except Exception:  # noqa: BLE001
+                    raise ValueError("PDF is password protected")
+            pages = len(reader.pages)
+            if pages:
+                box = reader.pages[0].mediabox
+                paper = _paper_from_box(float(box.width), float(box.height))
+            self.db.update_file_meta(row["id"], pages)
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.warning("cannot read PDF %s: %s", row["name"], exc)
+        return {"pages": pages or 0, "paper": paper, "path": path}
+
+    def thumbnail(self, row: dict) -> bytes | None:
+        digest = hashlib.sha1(row["id"].encode("utf-8")).hexdigest()
+        out = os.path.join(self.cache, "thumbs", digest + ".png")
+        if os.path.exists(out):
+            with open(out, "rb") as fh:
+                return fh.read()
+        with self._lock_for("thumb:" + row["id"]):
+            if os.path.exists(out):
+                with open(out, "rb") as fh:
+                    return fh.read()
+            try:
+                path = self.ensure_cached(row)
+            except Exception:  # noqa: BLE001
+                return None
+            tmpdir = tempfile.mkdtemp(prefix="ps-thumb-")
+            try:
+                subprocess.run(
+                    ["qlmanage", "-t", "-s", "600", "-o", tmpdir, path],
+                    capture_output=True, timeout=25, check=False,
+                )
+                produced = [os.path.join(tmpdir, n) for n in os.listdir(tmpdir) if n.endswith(".png")]
+                if not produced:
+                    return None
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                with open(produced[0], "rb") as src, open(out + ".part", "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                os.replace(out + ".part", out)
+                with open(out, "rb") as fh:
+                    return fh.read()
+            except Exception as exc:  # noqa: BLE001
+                log.warning("thumbnail failed for %s: %s", row["name"], exc)
+                return None
+            finally:
+                shutil.rmtree(tmpdir, ignore_errors=True)
+
+    def merge(self, rows: list[dict]) -> bytes:
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        for row in rows:
+            path = self.ensure_pdf(row)
+            writer.append(path)
+        buf = io.BytesIO()
+        writer.write(buf)
+        return buf.getvalue()

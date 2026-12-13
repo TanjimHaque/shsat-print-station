@@ -1,0 +1,53 @@
+{
+  "brand": "SHSAT Print Station",
+  "subtitle": "Fall 2026 - Common Core",
+  "host": "0.0.0.0",
+  "port": 8080,
+  "printer": {
+    "preferred": "Kyocera_TASKalfa_MZ5001i"
+  },
+  "sources": {
+    "drive": {
+      "enabled": true,
+      "folder_id": "1xQBSsX2REtiB4tjl9orbinXuoGJr8MtB",
+      "label": "Fall 2026 - Common Core"
+    },
+    "dropbox": {
+      "enabled": true,
+      "url": "https://www.dropbox.com/scl/fo/r3uwrcpsqevp9f8i9k4ct/AGcqyh0zX9mkbqbTULtLQKo?dl=0&rlkey=g6sipejc0g1grjkawuzitzw7m",
+      "label": "SHSAT Weekly"
+    }
+  },
+  "sync": {
+    "ttl_minutes": 360,
+    "request_delay_ms": 150,
+    "max_drive_folders": 1000,
+    "max_dropbox_zip_mb": 500
+  },
+  "printing": {
+    "copies_max": 99,
+    "pages_max": 1500,
+    "lines_max": 25,
+    "dedupe_seconds": 3,
+    "dry_run": false,
+    "request_timeout": 120,
+    "default_options": {
+      "duplex": "DuplexNoTumble",
+      "staple": "None",
+      "output": "Tray1",
+      "paper": "auto",
+      "tray": "auto",
+      "media": "auto",
+      "quality": "Normal",
+      "fit": true
+    }
+  },
+  "access": {
+    "admin_key": "CHANGE_ME_TO_A_RANDOM_STRING",
+    "print_per_minute": 12
+  },
+  "paths": {
+    "data": "data",
+    "cache": "data/cache"
+  }
+}

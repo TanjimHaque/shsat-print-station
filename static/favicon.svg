@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Print Station">
+  <rect width="64" height="64" rx="14" fill="#1f3a5f"/>
+  <rect x="18" y="9" width="28" height="17" rx="2.5" fill="#f2f6fb"/>
+  <rect x="12" y="23" width="40" height="22" rx="4.5" fill="#ffffff"/>
+  <rect x="18" y="33" width="28" height="18" rx="2" fill="#dbe7f5" stroke="#1f3a5f" stroke-width="2.4"/>
+  <path d="M23 39h18M23 44h14" stroke="#5d7fa5" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="45" cy="29.5" r="2.6" fill="#2b6cb0"/>
+  <rect x="18" y="9" width="28" height="3" rx="1.5" fill="#cfdded"/>
+</svg>
