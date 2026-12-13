@@ -61,15 +61,27 @@ echo "  Starting..."
 nohup "$PY" "$ROOT/server.py" >> "$DATA/server.log" 2>&1 &
 disown 2>/dev/null || true
 
-for _ in $(seq 1 120); do
+for _ in $(seq 1 48); do
   [ -s "$URL_FILE" ] && break
   sleep 0.25
 done
-if [ ! -s "$URL_FILE" ]; then
+
+url=""
+[ -s "$URL_FILE" ] && url="$(cat "$URL_FILE")"
+if [ -z "$url" ]; then
+  # Older installs do not write url.txt; find the server on its configured port.
+  port="$("$PY" -c 'import json; print(json.load(open("config.json"))["port"])' 2>/dev/null || echo 8080)"
+  for _ in $(seq 1 40); do
+    if curl -fsS --max-time 1 "http://127.0.0.1:${port}/api/health" >/dev/null 2>&1; then
+      url="http://127.0.0.1:${port}"
+      break
+    fi
+    sleep 0.25
+  done
+fi
+if [ -z "$url" ]; then
   fail "Print Station did not start."
 fi
-
-url="$(cat "$URL_FILE")"
 [ -z "${PS_NO_BROWSER:-}" ] && open "$url" >/dev/null 2>&1
 
 "$PY" - "$url" <<'PY'
