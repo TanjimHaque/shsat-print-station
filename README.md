@@ -36,8 +36,8 @@ A one-liner also works with a GitHub token that can see the repo:
 
 ```bash
 TOKEN=ghp_...
-curl -fsSL -H "Authorization: Bearer $TOKEN" \
-  https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+  "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
   | PS_GITHUB_TOKEN=$TOKEN bash
 ```
 
@@ -47,8 +47,8 @@ downloaded for printing. To update later:
 
 ```bash
 TOKEN=ghp_...
-curl -fsSL -H "Authorization: Bearer $TOKEN" \
-  https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+  "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
   | PS_GITHUB_TOKEN=$TOKEN PS_UPDATE=1 bash
 ```
 
@@ -292,8 +292,8 @@ Start/Close scripts depend on that asset name:
 ```
 # private repo: authorized users install with a token
 TOKEN=ghp_...
-curl -fsSL -H "Authorization: Bearer $TOKEN" \
-  https://raw.githubusercontent.com/<user>/<repo>/main/scripts/install.sh \
+curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+  "https://api.github.com/repos/<user>/<repo>/contents/scripts/install.sh?ref=main" \
   | PS_GITHUB_TOKEN=$TOKEN bash
 ```
 
