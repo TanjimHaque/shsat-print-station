@@ -789,7 +789,13 @@
     const printer = activePrinter();
     const displayName = healthPrinter.display || healthPrinter.name || (printer && (printer.display || printer.name)) || 'The printer';
     const printerState = String(healthPrinter.state || (printer && printer.state) || '').toLowerCase();
-    if (printerState === 'offline' || printerState === 'stopped') {
+    if (printerState === 'missing' || printerState === 'disabled') {
+      items.push({
+        level: 'warn',
+        html: '<strong>No printer is available from the server.</strong> Ask the branch coordinator to add the Kyocera in System Settings, then reload this page.',
+        actions: []
+      });
+    } else if (printerState === 'offline' || printerState === 'stopped') {
       items.push({
         level: 'warn',
         html: '<strong>' + esc(displayName) + ' is offline.</strong> Print jobs may fail until it is back online.',
