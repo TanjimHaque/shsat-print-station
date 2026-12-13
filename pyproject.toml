@@ -1,6 +1,6 @@
 [project]
 name = "print-station"
-version = "1.2.1"
+version = "1.2.2"
 description = "A small LAN print portal for branch course material"
 requires-python = ">=3.10"
 dependencies = [

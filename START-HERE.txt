@@ -24,6 +24,11 @@ SHSAT PRINT STATION — QUICK START
 
 NOTES
 -----
+- If macOS says a .command "could not be executed because you do not have
+  appropriate access privileges", the file was copied out of a zip or chat
+  instead of unzipped. Unzip the download again, or open Terminal and run:
+      chmod +x "Start Print Station.command" "Close Print Station.command"
+
 - Printer must be added on this Mac first:
   System Settings > Printers & Scanners > Add Printer.
 - Word/Excel files need LibreOffice to print (PDFs do not).

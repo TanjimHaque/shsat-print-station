@@ -214,6 +214,15 @@ folder (a few hundred small requests). Later refreshes are fast.
 **Wrong paper size** — leave paper on **Auto (from file)**; if the PDF mixes
 sizes, pick Letter explicitly.
 
+**"Could not be executed because you do not have appropriate access privileges"**
+— the `.command` lost its executable bit, which happens when a single file is
+copied out of an archive instead of unzipped. Unzip the package (or the full
+release zip), or run this once in Terminal:
+
+```
+chmod +x "Start Print Station.command" "Close Print Station.command"
+```
+
 **Staple on the wrong corner** — staple choices are labelled by the corner the
 staple actually lands on (*Top left*, *Top right*, *Bottom left*, *Bottom
 right*, plus the two-staple edge options). They are calibrated for the branch
