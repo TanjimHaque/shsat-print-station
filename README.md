@@ -209,6 +209,13 @@ folder (a few hundred small requests). Later refreshes are fast.
 **Wrong paper size** — leave paper on **Auto (from file)**; if the PDF mixes
 sizes, pick Letter explicitly.
 
+**Staple on the wrong corner** — staple choices are labelled by the corner the
+staple actually lands on (*Top left*, *Top right*, *Bottom left*, *Bottom
+right*, plus the two-staple edge options). They are calibrated for the branch
+Kyocera, whose finisher applies IPP staple templates 180° from their names. If a
+replacement printer differs, adjust `OPTION_LABELS["staple"]` in
+`portal/printing.py`.
+
 ---
 
 ## Development

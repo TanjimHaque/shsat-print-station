@@ -94,3 +94,33 @@ def test_test_pdf_is_valid():
     assert len(reader.pages) == 1
     box = reader.pages[0].mediabox
     assert int(box.width) == 612 and int(box.height) == 792
+
+
+def test_staple_labels_match_physical_corners():
+    from portal.printing import OPTION_LABELS
+
+    labels = OPTION_LABELS["staple"]
+    assert labels["SingleRevPortrait"] == "Top left"
+    assert labels["SingleRevLandscape"] == "Top right"
+    assert labels["SingleLandscape"] == "Bottom left"
+    assert labels["SinglePortrait"] == "Bottom right"
+    assert labels["None"] == "No staple"
+
+
+def test_staple_order_is_spatial(monkeypatch):
+    engine = make_engine()
+    raw = (
+        "StapleLocation/Staple Location: None *SinglePortrait SingleRevLandscape "
+        "SingleLandscape SingleRevPortrait DualPortrait DualLandscape "
+        "DualRevPortrait DualRevLandscape\n"
+    )
+    monkeypatch.setattr(engine, "_run", lambda cmd, timeout=20: (0, raw, ""))
+    caps = engine._capabilities("Q")
+    values = [entry["value"] for entry in caps["staple"]]
+    assert values == [
+        "None", "SingleRevPortrait", "SingleRevLandscape", "SingleLandscape",
+        "SinglePortrait", "DualRevLandscape", "DualRevPortrait", "DualPortrait",
+        "DualLandscape",
+    ]
+    top_left = [e for e in caps["staple"] if e["value"] == "SingleRevPortrait"][0]
+    assert top_left["label"] == "Top left"

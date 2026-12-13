@@ -14,16 +14,21 @@ log = logging.getLogger("printstation.printing")
 OPTION_LABELS = {
     "duplex": {"None": "Single-sided", "DuplexNoTumble": "Double-sided (long edge)",
                "DuplexTumble": "Double-sided (short edge)"},
+    # The Kyocera finisher places these templates at the 180-degree opposite
+    # corner from the IPP name (verified on the branch TASKalfa: the PPD's
+    # staple-top-left / SinglePortrait lands bottom-right on the sheet).  The
+    # labels below describe the corner the paper actually comes out with, and
+    # the values are the ones that produce it.
     "staple": {
         "None": "No staple",
-        "SinglePortrait": "1 staple (portrait)",
-        "SingleRevLandscape": "1 staple (landscape, reversed)",
-        "SingleLandscape": "1 staple (landscape)",
-        "SingleRevPortrait": "1 staple (portrait, reversed)",
-        "DualPortrait": "2 staples (portrait)",
-        "DualLandscape": "2 staples (landscape)",
-        "DualRevPortrait": "2 staples (portrait, reversed)",
-        "DualRevLandscape": "2 staples (landscape, reversed)",
+        "SingleRevPortrait": "Top left",
+        "SingleRevLandscape": "Top right",
+        "SingleLandscape": "Bottom left",
+        "SinglePortrait": "Bottom right",
+        "DualRevLandscape": "2 staples - top edge",
+        "DualRevPortrait": "2 staples - left edge",
+        "DualPortrait": "2 staples - right edge",
+        "DualLandscape": "2 staples - bottom edge",
     },
     "output": {"Tray1": "Main output tray", "Stacker1": "Stacker (offset)"},
     "tray": {"auto": "Auto select", "by-pass-tray": "Bypass tray", "tray-1": "Tray 1",
@@ -182,6 +187,13 @@ class PrintEngine:
             caps["duplex"] = duplex
         staple = entries("StapleLocation", "staple")
         if staple:
+            order = {
+                "None": 0, "SingleRevPortrait": 1, "SingleRevLandscape": 2,
+                "SingleLandscape": 3, "SinglePortrait": 4,
+                "DualRevLandscape": 5, "DualRevPortrait": 6,
+                "DualPortrait": 7, "DualLandscape": 8,
+            }
+            staple.sort(key=lambda entry: order.get(entry["value"], 99))
             caps["staple"] = staple
         output = entries("OutputBin", "output")
         if output:
