@@ -5,8 +5,8 @@
 # Releases page while signed in, or use a token:
 #
 #   TOKEN=ghp_...
-#   curl -fsSL -H "Authorization: Bearer $TOKEN" \
-#     https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+#   curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+#     "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
 #     | PS_GITHUB_TOKEN=$TOKEN bash
 #
 # Installs to ~/Applications/shsat-print-station (first run), strips the macOS
