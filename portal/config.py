@@ -58,6 +58,7 @@ DEFAULT_CONFIG = {
     },
     "access": {"admin_key": "", "require_name": False, "print_per_minute": 12},
     "paths": {"data": "data", "cache": "data/cache"},
+    "cache": {"max_files_mb": 3000, "max_thumbs_mb": 500},
 }
 
 

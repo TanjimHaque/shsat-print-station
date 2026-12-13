@@ -30,3 +30,22 @@ def test_paper_detection():
     assert _paper_from_box(595, 842) == "A4"
     assert _paper_from_box(612, 1008) == "Legal"
     assert _paper_from_box(1200, 1600) == "Letter"  # unmapped pages fall back safely
+
+
+def test_cache_eviction_keeps_under_cap(tmp_path):
+    import os
+    import time as _time
+
+    from portal.library import Library
+
+    folder = tmp_path / "files"
+    folder.mkdir()
+    now = _time.time()
+    for index in range(5):
+        path = folder / f"{index}.bin"
+        path.write_bytes(b"x" * 1024)
+        os.utime(path, (now - (10 - index), now - (10 - index)))
+    Library._evict(str(folder), 0.003)  # ~3 KB
+    total = sum(os.path.getsize(os.path.join(str(folder), name)) for name in os.listdir(folder))
+    assert total <= 3072
+    assert len(os.listdir(folder)) < 5

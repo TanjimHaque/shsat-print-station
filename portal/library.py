@@ -59,6 +59,7 @@ class Library:
 
     # --------------------------------------------------------------- lifecycle
     def start(self) -> None:
+        self.cleanup_cache()
         self._thread = threading.Thread(target=self._loop, name="sync", daemon=True)
         self._thread.start()
 
@@ -158,6 +159,57 @@ class Library:
             log.exception("dropbox sync failed")
             self.db.set_sync("dropbox", "error", error=str(exc))
             return {"error": str(exc)}
+
+    def cleanup_cache(self) -> None:
+        """Keep the downloaded-file and thumbnail caches under their caps.
+
+        Oldest files are evicted first; the library index is untouched and any
+        evicted PDF is simply re-downloaded the next time it is needed.
+        """
+        cache_cfg = self.cfg.get("cache", {}) or {}
+        self._evict(os.path.join(self.cache, "files"), float(cache_cfg.get("max_files_mb", 3000)))
+        self._evict(os.path.join(self.cache, "converted"), float(cache_cfg.get("max_files_mb", 3000)))
+        self._evict(os.path.join(self.cache, "thumbs"), float(cache_cfg.get("max_thumbs_mb", 500)))
+        cutoff = time.time() - 3600
+        for root, _dirs, names in os.walk(self.cache):
+            for name in names:
+                if not name.endswith(".part"):
+                    continue
+                path = os.path.join(root, name)
+                try:
+                    if os.path.getmtime(path) < cutoff:
+                        os.remove(path)
+                except OSError:
+                    pass
+
+    @staticmethod
+    def _evict(directory: str, max_mb: float) -> None:
+        if max_mb <= 0 or not os.path.isdir(directory):
+            return
+        limit = max_mb * 1024 * 1024
+        entries = []
+        total = 0
+        for root, _dirs, names in os.walk(directory):
+            for name in names:
+                path = os.path.join(root, name)
+                try:
+                    stat = os.stat(path)
+                except OSError:
+                    continue
+                entries.append((stat.st_mtime, stat.st_size, path))
+                total += stat.st_size
+        if total <= limit:
+            return
+        entries.sort()
+        target = limit * 0.8
+        for _mtime, size, path in entries:
+            if total <= target:
+                break
+            try:
+                os.remove(path)
+                total -= size
+            except OSError:
+                pass
 
     def _cleanup_dropbox_roots(self, keep: str) -> None:
         base = os.path.join(self.cache, "dropbox")

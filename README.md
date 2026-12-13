@@ -152,6 +152,7 @@ thumbnailed or printed, then keeps it in `data/cache`.
 | `printing.default_options` | Defaults for the options bar. |
 | `access.admin_key` | Secret for the admin page. Rotate by editing and restarting. |
 | `access.print_per_minute` | Per-IP print request limit. |
+| `cache.max_files_mb` / `cache.max_thumbs_mb` | Caps for the downloaded PDF and thumbnail caches; oldest files are evicted automatically. |
 
 If a folder link ever changes, update `sources.*` and refresh from the admin page.
 
