@@ -18,37 +18,41 @@ sends the job to the Kyocera printer. No more opening files one by one.
 
 ---
 
-## Install from Terminal (fastest, no Gatekeeper prompts)
+## Access (the repository is private)
 
-On the branch Mac, open **Terminal** (Applications → Utilities → Terminal) and
-paste:
+The GitHub repository is **private**. The owner adds each branch coordinator's
+GitHub account as a collaborator (**repo → Settings → Collaborators and teams**).
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | bash
-```
+Then, at the branch:
 
-It:
+1. Sign in to GitHub and open
+   https://github.com/TanjimHaque/shsat-print-station/releases/latest
+2. Download **print-station.zip**.
+3. Unzip it and follow **Install from the zip** below.
 
-- installs the latest release into `~/Applications/shsat-print-station`;
-- removes macOS's quarantine flag, so nothing asks for Privacy & Security
-  approval;
-- starts the site in that same Terminal tab and prints the Local / Branch /
-  Bonjour / Admin addresses.
+### Terminal install (optional, needs a token)
 
-**Keep that tab open while people are printing. Closing the tab (or Ctrl-C)
-stops the site and deletes the PDFs downloaded for printing** — the file index,
-thumbnails and settings are kept, so the next start is fast.
-
-**Next time** double-click
-`~/Applications/shsat-print-station/Start Print Station.command` (created on
-that Mac, so it opens without prompts), or paste the one-liner again. To update
-to a newer release:
+A one-liner also works with a GitHub token that can see the repo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | PS_UPDATE=1 bash
+TOKEN=ghp_...
+curl -fsSL -H "Authorization: Bearer $TOKEN" \
+  https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+  | PS_GITHUB_TOKEN=$TOKEN bash
 ```
 
-## Alternative: install from the zip (double-click)
+It installs the latest source into `~/Applications/shsat-print-station`, starts
+the site in that tab, and closing the tab stops the site and deletes the PDFs
+downloaded for printing. To update later:
+
+```bash
+TOKEN=ghp_...
+curl -fsSL -H "Authorization: Bearer $TOKEN" \
+  https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+  | PS_GITHUB_TOKEN=$TOKEN PS_UPDATE=1 bash
+```
+
+## Install from the zip
 
 1. Unzip `print-station.zip`, then right-click **`Start Print Station.command`**
    → **Open** (and **Open** again on the Gatekeeper warning the first time).
@@ -286,8 +290,11 @@ Attach `print-station.zip` to the GitHub release. The terminal installer and the
 Start/Close scripts depend on that asset name:
 
 ```
-# installs the newest release into ~/Applications/shsat-print-station
-curl -fsSL https://raw.githubusercontent.com/<user>/<repo>/main/scripts/install.sh | bash
+# private repo: authorized users install with a token
+TOKEN=ghp_...
+curl -fsSL -H "Authorization: Bearer $TOKEN" \
+  https://raw.githubusercontent.com/<user>/<repo>/main/scripts/install.sh \
+  | PS_GITHUB_TOKEN=$TOKEN bash
 ```
 
 ## License

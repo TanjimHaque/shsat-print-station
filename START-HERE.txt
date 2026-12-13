@@ -1,26 +1,19 @@
 SHSAT PRINT STATION — QUICK START
 =================================
 
-FASTEST: INSTALL FROM TERMINAL (no Gatekeeper prompts)
-------------------------------------------------------
-Open Terminal (Applications > Utilities > Terminal) and paste this one line:
+ACCESS — THE GITHUB REPOSITORY IS PRIVATE
+-----------------------------------------
+Ask the owner to add your GitHub account as a collaborator.
 
-  curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | bash
+Then sign in to GitHub and download the latest release zip:
+  https://github.com/TanjimHaque/shsat-print-station/releases/latest
+Unzip it and follow "OR INSTALL FROM THIS FOLDER" below.
 
-It installs the print station into ~/Applications/shsat-print-station,
-removes macOS's quarantine flag, and starts the site in that same tab.
-
-KEEP THAT TAB OPEN while people are printing.
-Closing the tab (or pressing Ctrl-C) stops the site AND deletes the PDFs that
-were downloaded for printing, so the Mac does not fill up.
-The library index, thumbnails and settings are kept; the next start is fast.
-
-Next time, double-click:
-  ~/Applications/shsat-print-station/Start Print Station.command
-(no permission prompts, because the file was created on this Mac).
-
-To update to a newer release:
-  curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | PS_UPDATE=1 bash
+Terminal one-liner for people with a token (optional):
+  TOKEN=ghp_...
+  curl -fsSL -H "Authorization: Bearer $TOKEN" \
+    https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+    | PS_GITHUB_TOKEN=$TOKEN bash
 
 OR INSTALL FROM THIS FOLDER
 ---------------------------

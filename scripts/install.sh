@@ -1,7 +1,13 @@
 #!/bin/bash
-# One-line installer / launcher for the SHSAT Print Station.
+# Installer / launcher for the SHSAT Print Station.
 #
-#   curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | bash
+# The GitHub repository is PRIVATE. Either download print-station.zip from the
+# Releases page while signed in, or use a token:
+#
+#   TOKEN=ghp_...
+#   curl -fsSL -H "Authorization: Bearer $TOKEN" \
+#     https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh \
+#     | PS_GITHUB_TOKEN=$TOKEN bash
 #
 # Installs to ~/Applications/shsat-print-station (first run), strips the macOS
 # quarantine flag so nothing asks for Privacy & Security approval, and then runs
@@ -9,16 +15,20 @@
 # PDFs downloaded for printing.
 #
 # Env switches:
-#   PS_UPDATE=1   re-download the newest release (keeps config + data)
-#   PS_NO_START=1 install only, do not start
-#   PS_ZIP=path   install from a local release zip (testing)
+#   PS_GITHUB_TOKEN  token with access to the private repo (optional; enables
+#                    the authenticated one-liner)
+#   PS_UPDATE=1      re-download the newest source (keeps config + data)
+#   PS_NO_START=1    install only, do not start
+#   PS_ZIP=path      install from a local zip (testing)
 #   PS_INSTALL_DIR=/path
 set -euo pipefail
 
 TARGET="${PS_INSTALL_DIR:-$HOME/Applications/shsat-print-station}"
 ZIP_URL="https://github.com/TanjimHaque/shsat-print-station/releases/latest/download/print-station.zip"
+SOURCE_URL="https://api.github.com/repos/TanjimHaque/shsat-print-station/zipball/main"
 NO_START="${PS_NO_START:-}"
 UPDATE="${PS_UPDATE:-}"
+TOKEN="${PS_GITHUB_TOKEN:-}"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "  Print Station targets macOS."
@@ -35,15 +45,32 @@ else
 
   if [ -n "${PS_ZIP:-}" ]; then
     cp "$PS_ZIP" "$TMP/app.zip"
+  elif [ -n "$TOKEN" ]; then
+    echo "  Downloading the latest source (private repo)..."
+    if ! curl -fL --retry 2 --connect-timeout 15 \
+      -H "Authorization: Bearer $TOKEN" \
+      -H "Accept: application/vnd.github+json" \
+      -o "$TMP/app.zip" "$SOURCE_URL"; then
+      echo "  Download failed. Check that the token has access to the repo."
+      exit 1
+    fi
   else
     echo "  Downloading the latest release..."
-    curl -fL --retry 2 --connect-timeout 15 -o "$TMP/app.zip" "$ZIP_URL"
+    if ! curl -fL --retry 2 --connect-timeout 15 -o "$TMP/app.zip" "$ZIP_URL"; then
+      echo "  Download failed. The repository is private: download the release zip"
+      echo "  while signed in to GitHub, or use PS_GITHUB_TOKEN."
+      exit 1
+    fi
   fi
 
   mkdir -p "$TMP/unpack"
   unzip -q "$TMP/app.zip" -d "$TMP/unpack"
-  SRC="$TMP/unpack/shsat-print-station"
-  if [ ! -d "$SRC" ]; then
+  if [ -n "$TOKEN" ]; then
+    SRC="$(find "$TMP/unpack" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+  else
+    SRC="$TMP/unpack/shsat-print-station"
+  fi
+  if [ -z "${SRC:-}" ] || [ ! -d "$SRC" ]; then
     echo "  The download did not contain the expected folder."
     exit 1
   fi
