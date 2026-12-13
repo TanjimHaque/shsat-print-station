@@ -245,10 +245,10 @@ git commit -m "Print Station: LAN print portal for course material"
 gh repo create <your-name>/print-station --private --source . --push
 ```
 
-Use a **private** repository (or strip the real folder links from
-`portal/config.py` and `config.example.json` first): they carry the two
-"anyone with the link" share URLs for the course material. Invite the branch
-coordinator as a collaborator so they can download it.
+The defaults in `portal/config.py` and `config.example.json` carry the two
+"anyone with the link" share URLs for the course material, so publishing this
+repository publicly also publishes those links. Keep it private, or replace the
+two values with placeholders first.
 
 For a download link, create a release zip:
 
