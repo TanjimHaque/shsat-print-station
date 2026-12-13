@@ -42,38 +42,11 @@ sleep 0.5
 
 rm -f "$PID_FILE" "$URL_FILE"
 
-before="$(du -sk "$DATA" 2>/dev/null | awk '{print $1}')"
-before="${before:-0}"
-
 echo "  Removing downloaded PDFs..."
-rm -rf "$DATA/cache/files" "$DATA/cache/converted"
-find "$DATA/cache" -name '*.part' -delete 2>/dev/null || true
-
-# Keep only the newest Dropbox copy (the app points at it).
-newest_dropbox="$(ls -1dt "$DATA"/cache/dropbox/*/ 2>/dev/null | head -n 1 || true)"
-if [ -n "${newest_dropbox:-}" ]; then
-  for folder in "$DATA"/cache/dropbox/*/; do
-    [ -d "$folder" ] || continue
-    [ "$folder" = "$newest_dropbox" ] && continue
-    rm -rf "$folder"
-  done
-fi
-
-# Old thumbnails: keep recent ones for fast browsing, drop stale ones.
-find "$DATA/cache/thumbs" -type f -mtime +30 -delete 2>/dev/null || true
-
-if [ -f "$DATA/server.log" ] && [ "$(stat -f%z "$DATA/server.log" 2>/dev/null || echo 0)" -gt 2000000 ]; then
-  : > "$DATA/server.log"
-fi
-
-after="$(du -sk "$DATA" 2>/dev/null | awk '{print $1}')"
-after="${after:-0}"
-freed=$((before - after))
-[ "$freed" -lt 0 ] && freed=0
+bash "$ROOT/scripts/cleanup-cache.sh"
 
 echo ""
-echo "  Stopped. Freed $((freed / 1024)) MB."
-echo "  Still on disk: $((after / 1024)) MB (file index, thumbnails, Dropbox copy)."
+echo "  Stopped."
 echo ""
 echo "  The next Start re-downloads only the files people actually print."
 echo "  Your settings, admin key and library index are kept."

@@ -18,29 +18,46 @@ sends the job to the Kyocera printer. No more opening files one by one.
 
 ---
 
-## For the branch coordinator (two double-clicks)
+## Install from Terminal (fastest, no Gatekeeper prompts)
 
-You need: a Mac on the branch wifi, the Kyocera printer added to macOS, and this
-folder. Nothing to install by hand.
+On the branch Mac, open **Terminal** (Applications → Utilities → Terminal) and
+paste:
 
-1. **Start** — right-click **`Start Print Station.command`** → **Open** (and
-   **Open** again on the Gatekeeper warning, first time only).
-   It sets itself up on the first run (about a minute, private Python
-   environment), starts the site in the background, and opens the browser.
-2. **Share** — the window that appears shows the Branch and Bonjour addresses.
-   The same links (plus a QR code for phones) are in the app's **Share** button.
-3. **Close** — when the day is done, right-click
-   **`Close Print Station.command`** → **Open**. It stops the site, deletes the
-   PDFs that were downloaded for printing, and reports how much space was freed.
-   The library index, thumbnails and settings are kept, so the next Start is fast
-   and only re-downloads files people actually print.
+```bash
+curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | bash
+```
 
-Both scripts are safe to run more than once: Start just opens the page if the
-site is already running, and Close is a no-op if it is not.
+It:
 
-Prefer the terminal? `scripts/install.command` and `scripts/start.command` still
-work. `scripts/install-service.command` can run it as a login service instead —
-use that **or** Start/Close, not both.
+- installs the latest release into `~/Applications/shsat-print-station`;
+- removes macOS's quarantine flag, so nothing asks for Privacy & Security
+  approval;
+- starts the site in that same Terminal tab and prints the Local / Branch /
+  Bonjour / Admin addresses.
+
+**Keep that tab open while people are printing. Closing the tab (or Ctrl-C)
+stops the site and deletes the PDFs downloaded for printing** — the file index,
+thumbnails and settings are kept, so the next start is fast.
+
+**Next time** double-click
+`~/Applications/shsat-print-station/Start Print Station.command` (created on
+that Mac, so it opens without prompts), or paste the one-liner again. To update
+to a newer release:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/TanjimHaque/shsat-print-station/main/scripts/install.sh | PS_UPDATE=1 bash
+```
+
+## Alternative: install from the zip (double-click)
+
+1. Unzip `print-station.zip`, then right-click **`Start Print Station.command`**
+   → **Open** (and **Open** again on the Gatekeeper warning the first time).
+   It sets itself up on the first run (about a minute) and opens the site in a
+   Terminal window.
+2. **Keep the Terminal window open** while people print — closing it stops the
+   site and frees the downloaded PDFs.
+3. **`Close Print Station.command`** does the same stop + cleanup from outside
+   that window, for example if the site was left running.
 
 ### Share it with the branch
 
@@ -259,14 +276,19 @@ The defaults in `portal/config.py` and `config.example.json` carry the two
 repository publicly also publishes those links. Keep it private, or replace the
 two values with placeholders first.
 
-For a download link, create a release zip:
+For a download link, create a release zip (the top-level folder is required):
 
 ```
-git archive --format=zip --output=print-station.zip HEAD
+git archive --format=zip --prefix=shsat-print-station/ --output=print-station.zip HEAD
 ```
 
-Attach `print-station.zip` to the GitHub release. Whoever downloads it should
-unzip and right-click-open `scripts/install.command` the first time (Gatekeeper).
+Attach `print-station.zip` to the GitHub release. The terminal installer and the
+Start/Close scripts depend on that asset name:
+
+```
+# installs the newest release into ~/Applications/shsat-print-station
+curl -fsSL https://raw.githubusercontent.com/<user>/<repo>/main/scripts/install.sh | bash
+```
 
 ## License
 
