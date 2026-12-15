@@ -153,6 +153,22 @@ def existing_instance() -> str | None:
     return None
 
 
+def show_message(title: str, message: str, error: bool = False) -> None:
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        if error:
+            messagebox.showerror(title, message, parent=root)
+        else:
+            messagebox.showinfo(title, message, parent=root)
+        root.destroy()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def open_url(url: str) -> None:
     try:
         subprocess.Popen(
@@ -489,16 +505,7 @@ class Launcher:
         self.root.mainloop()
 
     def _show_fatal(self, message: str) -> None:
-        try:
-            import tkinter as tk
-            from tkinter import messagebox
-
-            root = tk.Tk()
-            root.withdraw()
-            messagebox.showerror("Print Station", message, parent=root)
-            root.destroy()
-        except Exception:  # noqa: BLE001
-            pass
+        show_message("Print Station", message, error=True)
 
 
 def main() -> None:
@@ -514,13 +521,20 @@ def main() -> None:
         open_url(running)
         return
 
-    # If an older terminal install is running, just open it instead of failing
-    # to bind the port.
+    # If an older terminal install is running, explain how to switch rather
+    # than silently opening the old one.
     try:
         cfg = load_config()
         port = int(cfg.get("port") or 8080)
-        if server_mod.already_running(port):
-            open_url(f"http://127.0.0.1:{port}")
+        running = server_mod.already_running(port)
+        if running:
+            show_message(
+                APP_NAME,
+                f"Print Station {running} is already running on this Mac.\n\n"
+                "If that is the older terminal version, close it first "
+                "(Ctrl-C in its window, or run Close Print Station.command), "
+                "then open this app again.",
+            )
             return
     except Exception:  # noqa: BLE001
         pass
