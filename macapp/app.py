@@ -221,6 +221,7 @@ class Launcher:
             self.library,
             self.engine,
             server_mod.build_urls(self.cfg["host"], int(self.cfg["port"] or 8080)),
+            config_path=str(CONFIG_PATH),
         )
         self.server = server_mod.make_server(
             self.app, self.cfg["host"], int(self.cfg["port"] or 8080)

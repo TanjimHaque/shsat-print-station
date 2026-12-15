@@ -11,11 +11,12 @@ def _make_zip(path, entries):
             zf.writestr(name, data)
 
 
-def _config(tmp_path):
+def _config():
     cfg = config_mod.new_config()
-    cfg["sources"]["dropbox"]["label"] = "SHSAT Weekly"
-    cfg["sources"]["dropbox"]["url"] = "https://www.dropbox.com/scl/fo/abc?dl=0&rlkey=xyz"
-    return cfg
+    source = config_mod.source_by_id(cfg, "dropbox")
+    source["label"] = "SHSAT Weekly"
+    source["url"] = "https://www.dropbox.com/scl/fo/abc?dl=0&rlkey=xyz"
+    return cfg, source
 
 
 def test_sync_extracts_and_indexes(tmp_path, monkeypatch):
@@ -40,7 +41,8 @@ def test_sync_extracts_and_indexes(tmp_path, monkeypatch):
         return os.path.getsize(dest)
 
     monkeypatch.setattr(dropbox_source.net, "download", fake_download)
-    result = dropbox_source.sync(_config(tmp_path), str(cache))
+    cfg, source = _config()
+    result = dropbox_source.sync(cfg, str(cache), source)
     names = sorted(f["name"] for f in result["files"])
     assert names == ["SHSAT_26_12_12_CW.pdf", "notes.txt", "old.pdf"]
     txt = [f for f in result["files"] if f["name"] == "notes.txt"][0]
@@ -49,7 +51,7 @@ def test_sync_extracts_and_indexes(tmp_path, monkeypatch):
     assert deep["folder_path"] == "SHSAT Weekly / Past / Archived"
     assert deep["rel_path"] == os.path.join("Past", "Archived", "old.pdf")
 
-    folders = dropbox_source.build_folders(result["files"], "SHSAT Weekly")
+    folders = dropbox_source.build_folders(result["files"], "SHSAT Weekly", source["id"])
     paths = {f["path"] for f in folders}
     assert "SHSAT Weekly" in paths
     assert "SHSAT Weekly / Past / Archived" in paths
@@ -67,7 +69,8 @@ def test_zip_slip_is_rejected(tmp_path, monkeypatch):
         "download",
         lambda url, dest, max_bytes, timeout=0: _copy(zip_path, dest),
     )
-    result = dropbox_source.sync(_config(tmp_path), str(cache))
+    cfg, source = _config()
+    result = dropbox_source.sync(cfg, str(cache), source)
     assert (tmp_path / "escaped.pdf").exists() is False
     assert any(f["name"] == "ok.pdf" for f in result["files"])
 
@@ -84,7 +87,8 @@ def test_non_zip_response_raises(tmp_path, monkeypatch):
         lambda url, dest, max_bytes, timeout=0: _copy(bad, dest),
     )
     try:
-        dropbox_source.sync(_config(tmp_path), str(cache))
+        cfg, source = _config()
+        dropbox_source.sync(cfg, str(cache), source)
     except ValueError as exc:
         assert "zip" in str(exc).lower()
     else:  # pragma: no cover

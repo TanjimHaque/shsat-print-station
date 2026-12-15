@@ -39,17 +39,18 @@ def _iso(ts: float) -> str:
         return ""
 
 
-def sync(config: dict, cache_root: str) -> dict:
-    """Download + extract the shared folder.
+def sync(config: dict, cache_root: str, source: dict) -> dict:
+    """Download + extract one shared folder.
 
     Returns ``{"root": <absolute dir>, "files": [...], "label": <label>}``.
+    Each source gets its own folder under ``cache/dropbox/<source id>``.
     """
-    cfg = config["sources"]["dropbox"]
-    url = _with_dl(cfg["url"])
-    label = cfg.get("label") or "Dropbox"
+    source_id = source["id"]
+    url = _with_dl(source["url"])
+    label = source.get("label") or "Dropbox"
     max_bytes = int(config.get("sync", {}).get("max_dropbox_zip_mb", 500)) * 1024 * 1024
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    base = os.path.join(cache_root, "dropbox")
+    base = os.path.join(cache_root, "dropbox", source_id)
     os.makedirs(base, exist_ok=True)
     tmp_zip = os.path.join(base, f".{stamp}.zip.part")
     tmp_dir = os.path.join(base, f".{stamp}.unpack")
@@ -106,7 +107,7 @@ def sync(config: dict, cache_root: str) -> dict:
                 continue
             files.append(
                 {
-                    "id": "dropbox:" + hashlib.sha1(rel.encode("utf-8")).hexdigest(),
+                    "id": source_id + ":" + hashlib.sha1(rel.encode("utf-8")).hexdigest(),
                     "remote_id": hashlib.sha1(rel.encode("utf-8")).hexdigest(),
                     "folder_path": folder_path,
                     "folder_name": folder_name,
@@ -124,7 +125,30 @@ def sync(config: dict, cache_root: str) -> dict:
     return {"root": final_dir, "files": files, "label": label}
 
 
-def build_folders(rows: list[dict], label: str) -> list[dict]:
+def cleanup_roots(cache_root: str, source_id: str, keep_root: str) -> None:
+    """Delete older extracted copies for one Dropbox source."""
+    base = os.path.join(cache_root, "dropbox", source_id)
+    keep = os.path.abspath(keep_root)
+    try:
+        entries = os.listdir(base)
+    except OSError:
+        return
+    for entry in entries:
+        if entry.startswith("."):
+            continue
+        full = os.path.abspath(os.path.join(base, entry))
+        if full == keep:
+            continue
+        if os.path.isdir(full):
+            shutil.rmtree(full, ignore_errors=True)
+        else:
+            try:
+                os.remove(full)
+            except OSError:
+                pass
+
+
+def build_folders(rows: list[dict], label: str, source_id: str = "dropbox") -> list[dict]:
     """Derive the folder tree from the file rows."""
     paths: set[str] = {label}
     for row in rows:
@@ -137,7 +161,7 @@ def build_folders(rows: list[dict], label: str) -> list[dict]:
         parts = path.split(PATH_SEP)
         folders.append(
             {
-                "id": "dropbox:" + path,
+                "id": source_id + ":" + path,
                 "path": path,
                 "parent_path": PATH_SEP.join(parts[:-1]),
                 "name": parts[-1],

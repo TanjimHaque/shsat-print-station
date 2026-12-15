@@ -3433,3 +3433,68 @@ body.sidebar-open {
 [data-theme="dark"] .key-value { background: #0d1828; }
 [data-theme="dark"] .sidebar { background: #0c1626; }
 [data-theme="dark"] .sidebar-backdrop { background: rgba(0, 0, 0, 0.55); }
+
+/* --------------------------------------------------------------------------
+   Folder sources: sidebar tabs + admin management
+   -------------------------------------------------------------------------- */
+.source-tabs { flex-wrap: wrap; }
+.source-tab { flex: 1 1 auto; min-width: 0; }
+.source-tab .source-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.source-tab .source-count { flex: none; }
+
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.source-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--accent-softer);
+  min-width: 0;
+}
+.source-main { min-width: 0; flex: 1 1 280px; }
+.source-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.source-title h4 { font-size: 13px; font-weight: 700; color: var(--ink); }
+.source-kind {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.source-link {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.source-link:hover { color: var(--accent); text-decoration: underline; }
+.source-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.source-count { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.source-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.source-form .field { flex: 1 1 260px; }
+.source-form .source-field-name { flex: 0 1 190px; }
+.source-form .btn { min-height: 36px; }
+.source-help { margin: 10px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); }

@@ -63,3 +63,44 @@ def test_google_doc_is_convertible():
 
 def test_empty_page():
     assert parse_listing("<html></html>") == ([], [])
+
+
+def test_crawl_uses_source_id_and_cache_paths(monkeypatch):
+    from portal import config as config_mod
+    from portal.sources import drive as drive_source
+
+    cfg = config_mod.new_config()
+    source = config_mod.source_by_id(cfg, "drive")
+    source["id"] = "drive-second"
+    source["label"] = "Regents Prep"
+    source["folder_id"] = "rootFolder123456789012345"
+
+    def fake_listing(folder_id, delay):
+        if folder_id == source["folder_id"]:
+            return (
+                [{"id": "subFolder123456789012345", "name": "Week 1", "modified": ""}],
+                [{
+                    "id": "file123456789012345678901",
+                    "name": "lesson.pdf",
+                    "ext": ".pdf",
+                    "modified": "2026-12-01",
+                    "mime": "application/pdf",
+                    "printable": True,
+                    "why": None,
+                    "office": False,
+                    "convertible": False,
+                }],
+            )
+        return ([], [])
+
+    monkeypatch.setattr(drive_source, "_listing", fake_listing)
+    files, folders, errors = drive_source.crawl(cfg, source)
+    assert errors == []
+    assert files[0]["id"] == "drive-second:file123456789012345678901"
+    assert files[0]["remote_id"] == "file123456789012345678901"
+    assert files[0]["rel_path"] == "files/drive-second/file123456789012345678901.pdf"
+    assert files[0]["folder_path"] == "Regents Prep"
+    paths = {folder["path"] for folder in folders}
+    assert "Regents Prep" in paths
+    assert "Regents Prep / Week 1" in paths
+    assert all(folder["id"].startswith("drive-second:") for folder in folders)

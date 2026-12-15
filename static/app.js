@@ -483,6 +483,15 @@
         if (depth === 0) state.expanded.add(folder.path);
       });
     }
+    // Choosing a source tab reveals that source's top-level folder.
+    if (state.filters.source && state.filters.source !== 'all') {
+      folders.forEach((folder) => {
+        const depth = Number.isFinite(folder.depth) ? folder.depth : 0;
+        if (depth === 0 && folder.source === state.filters.source) {
+          state.expanded.add(folder.path);
+        }
+      });
+    }
     // If a folder is selected, reveal the path to it.
     if (state.filters.folder) {
       let accumulated = '';
@@ -827,7 +836,15 @@
     }
 
     const sync = state.sync || (state.health && state.health.sync) || {};
-    ['drive', 'dropbox'].forEach((source) => {
+    const knownSources = (state.health && Array.isArray(state.health.sources)) ? state.health.sources : [];
+    const sourceName = (id) => {
+      const found = knownSources.find((source) => source && source.id === id);
+      if (found && found.label) return found.label;
+      if (id === 'drive') return 'Google Drive';
+      if (id === 'dropbox') return 'Dropbox';
+      return id;
+    };
+    Object.keys(sync || {}).forEach((source) => {
       const info = sync[source];
       if (!info) return;
       const status = String(info.status || '').toLowerCase();
@@ -837,7 +854,7 @@
         : 'No successful sync yet.';
       items.push({
         level: 'warn',
-        html: '<strong>' + (source === 'drive' ? 'Google Drive' : 'Dropbox') + ' sync failed.</strong> '
+        html: '<strong>' + esc(sourceName(source)) + ' sync failed.</strong> '
           + esc(last) + (info.error ? ' ' + esc(info.error) : ''),
         actions: [{ action: 'sync', label: 'Sync now' }]
       });
@@ -865,20 +882,36 @@
     const host = $('#sourceTabs');
     if (!host) return;
     const sync = state.sync || (state.health && state.health.sync) || {};
-    const defs = [
-      { value: 'all', label: 'All', count: null },
-      { value: 'drive', label: 'Drive', count: sync.drive && sync.drive.count },
-      { value: 'dropbox', label: 'Dropbox', count: sync.dropbox && sync.dropbox.count }
-    ];
+    let sources = (state.health && Array.isArray(state.health.sources)) ? state.health.sources : [];
+    if (!sources.length) {
+      sources = Object.keys(sync || {}).map((id) => ({
+        id: id,
+        label: id === 'drive' ? 'Drive' : id === 'dropbox' ? 'Dropbox' : id,
+        type: id
+      }));
+    }
+    const defs = [{ value: 'all', label: 'All', title: 'All files', count: null }];
+    sources.forEach((source) => {
+      if (!source || !source.id) return;
+      const short = source.id === 'drive' ? 'Drive'
+        : source.id === 'dropbox' ? 'Dropbox'
+          : (source.label || source.id);
+      defs.push({
+        value: source.id,
+        label: short,
+        title: source.label || source.id,
+        count: sync[source.id] && sync[source.id].count
+      });
+    });
     host.innerHTML = defs.map((def) => {
       const pressed = state.filters.source === def.value;
       const info = sync[def.value];
       const dot = def.value !== 'all' && info && info.status
         ? '<span class="dot dot--' + statusDotClass(info.status) + '" aria-hidden="true"></span>'
         : '';
-      return '<button type="button" class="source-tab" data-source="' + def.value + '" aria-pressed="' + pressed + '">'
+      return '<button type="button" class="source-tab" data-source="' + esc(def.value) + '" aria-pressed="' + pressed + '" title="' + esc(def.title) + '">'
         + dot
-        + '<span>' + def.label + '</span>'
+        + '<span class="source-label">' + esc(def.label) + '</span>'
         + (def.count !== null && def.count !== undefined ? '<span class="source-count">' + esc(fmtCount(def.count)) + '</span>' : '')
         + '</button>';
     }).join('');
@@ -1144,6 +1177,14 @@
       state.healthFailed = false;
       applyBrand(data);
       if (data && data.sync) state.sync = data.sync;
+      if (data && Array.isArray(data.sources) && state.filters.source !== 'all') {
+        const stillThere = data.sources.some((source) => source && source.id === state.filters.source);
+        if (!stillThere) {
+          state.filters.source = 'all';
+          state.filters.folder = '';
+          loadLibrary();
+        }
+      }
       renderStatusChips();
       renderSourceTabs();
       renderBanners();

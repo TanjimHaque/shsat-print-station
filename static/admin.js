@@ -158,7 +158,8 @@
   const state = {
     key: (params.get('key') || '').trim(),
     data: null,
-    revealKey: false
+    revealKey: false,
+    syncTimer: null
   };
 
   function pillClass(status) {
@@ -266,9 +267,55 @@
     return /unauthor|forbidden|invalid[\s\S]{0,20}key|missing[\s\S]{0,20}key|secret|admin key/.test(text);
   }
 
+  function sourceList() {
+    const config = (state.data && state.data.config) || {};
+    return Array.isArray(config.sources) ? config.sources : [];
+  }
+
+  function sourceLabel(sourceId) {
+    const found = sourceList().find((source) => source && source.id === sourceId);
+    if (found && found.label) return found.label;
+    return SOURCE_LABELS[sourceId] || sourceId;
+  }
+
   /* ------------------------------------------------------------------------
      4. Rendering
      ------------------------------------------------------------------------ */
+  function renderSources() {
+    const host = $('#sourceList');
+    if (!host) return;
+    const sources = sourceList();
+    const sync = (state.data && state.data.sync) || {};
+    if (!sources.length) {
+      host.innerHTML = '<p class="cell-muted">No folder sources yet. Paste a Google Drive or Dropbox folder link below to add one.</p>';
+      return;
+    }
+    host.innerHTML = sources.map((source) => {
+      const kind = source.type === 'drive' ? 'Google Drive' : 'Dropbox';
+      const info = sync[source.id] || {};
+      const status = String(info.status || 'idle');
+      const syncing = /^(syncing|running|started)$/i.test(status);
+      const link = source.type === 'drive'
+        ? 'https://drive.google.com/drive/folders/' + (source.folder_id || '')
+        : (source.url || '');
+      return '<article class="source-card">'
+        + '<div class="source-main">'
+        + '<div class="source-title"><h4>' + esc(source.label || kind) + '</h4>'
+        + '<span class="source-kind">' + esc(kind) + '</span></div>'
+        + '<a class="source-link" href="' + esc(link) + '" target="_blank" rel="noopener noreferrer" title="' + esc(link) + '">'
+        + esc(link || 'No link configured') + '</a>'
+        + '</div>'
+        + '<div class="source-side">'
+        + '<span class="status-pill ' + pillClass(status) + '">' + esc(status) + '</span>'
+        + '<span class="source-count">' + esc(fmtNumber(info.count || 0)) + ' files</span>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-remove-source="' + esc(source.id) + '" data-source-label="' + esc(source.label || kind) + '"'
+        + (syncing ? ' disabled title="Wait for this folder to finish syncing"' : '')
+        + '>Remove</button>'
+        + '</div>'
+        + '</article>';
+    }).join('');
+  }
+
   function renderSync() {
     const host = $('#syncPanels');
     if (!host) return;
@@ -282,7 +329,7 @@
       const info = sync[source] || {};
       const status = String(info.status || 'unknown');
       return '<article class="sync-card">'
-        + '<h4>' + esc(SOURCE_LABELS[source] || source)
+        + '<h4>' + esc(sourceLabel(source))
         + ' <span class="status-pill ' + pillClass(status) + '">' + esc(status) + '</span></h4>'
         + '<div class="row"><span>Files indexed</span><strong>'
         + (info.count !== null && info.count !== undefined ? esc(fmtNumber(info.count)) : '—') + '</strong></div>'
@@ -408,7 +455,7 @@
       if (status !== 'error' && status !== 'failed') return;
       items.push({
         level: 'warn',
-        html: '<strong>' + esc(SOURCE_LABELS[source] || source) + ' sync failed.</strong> '
+        html: '<strong>' + esc(sourceLabel(source)) + ' sync failed.</strong> '
           + (info.last_ok ? 'Last success ' + esc(fmtDateTime(info.last_ok)) + '. ' : 'No successful sync yet. ')
           + (info.error ? esc(info.error) : '')
       });
@@ -432,6 +479,7 @@
   }
 
   function renderAll() {
+    renderSources();
     renderSync();
     renderPrinters();
     renderJobs();
@@ -444,6 +492,23 @@
   /* ------------------------------------------------------------------------
      5. Data loading & actions
      ------------------------------------------------------------------------ */
+  function watchSync() {
+    if (state.syncTimer) {
+      clearTimeout(state.syncTimer);
+      state.syncTimer = null;
+    }
+    const sync = (state.data && state.data.sync) || {};
+    const syncing = Object.keys(sync).some((key) =>
+      /^(syncing|running|started)$/i.test(String((sync[key] || {}).status || ''))
+    );
+    if (!syncing) return;
+    state.syncTimer = setTimeout(async () => {
+      state.syncTimer = null;
+      await loadStatus({ quiet: true, auto: true });
+      watchSync();
+    }, 2500);
+  }
+
   async function loadStatus(options) {
     const opts = options || {};
     if (!state.key) {
@@ -461,7 +526,8 @@
       applyBrand(data.config);
       renderAll();
       showContent();
-      if (opts.quiet) announce('Admin status refreshed.');
+      watchSync();
+      if (opts.quiet && !opts.auto) announce('Admin status refreshed.');
       return true;
     } catch (err) {
       if (looksLikeKeyError(err)) {
@@ -486,6 +552,62 @@
     } catch (err) {
       if (looksLikeKeyError(err)) showInvalid('Invalid or missing admin key', err.detail);
       else toast(err.detail || 'Could not start a sync.', 'error');
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function addSource(button) {
+    const urlInput = $('#sourceUrl');
+    const labelInput = $('#sourceLabel');
+    const link = urlInput ? urlInput.value.trim() : '';
+    if (!link) {
+      if (urlInput) urlInput.focus();
+      toast('Paste a folder link first.', 'error');
+      return;
+    }
+    setBusy(button, true, 'Adding…');
+    try {
+      const data = await api('/api/admin/sources', {
+        method: 'POST',
+        body: {
+          key: state.key,
+          url: link,
+          label: labelInput ? labelInput.value.trim() : ''
+        }
+      });
+      const name = data && data.source && data.source.label ? ' — ' + data.source.label : '';
+      toast('Folder added' + name + '. Indexing now…', 'success');
+      if (urlInput) urlInput.value = '';
+      if (labelInput) labelInput.value = '';
+      await loadStatus({ quiet: true, auto: true });
+      setTimeout(() => loadStatus({ quiet: true, auto: true }), 1500);
+    } catch (err) {
+      if (looksLikeKeyError(err)) showInvalid('Invalid or missing admin key', err.detail);
+      else toast(err.detail || 'Could not add that folder.', 'error');
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  async function removeSource(button) {
+    const sourceId = button && button.dataset ? button.dataset.removeSource : '';
+    const label = button && button.dataset ? (button.dataset.sourceLabel || sourceId) : sourceId;
+    if (!sourceId) return;
+    if (!window.confirm('Remove "' + label + '" from Print Station?\n\nIts indexed files and cached copies will be removed from the library. The cloud folder itself is not changed.')) {
+      return;
+    }
+    setBusy(button, true, 'Removing…');
+    try {
+      await api('/api/admin/sources/' + encodeURIComponent(sourceId) + '/remove', {
+        method: 'POST',
+        body: { key: state.key }
+      });
+      toast('Folder removed.', 'success');
+      await loadStatus({ quiet: true, auto: true });
+    } catch (err) {
+      if (looksLikeKeyError(err)) showInvalid('Invalid or missing admin key', err.detail);
+      else toast(err.detail || 'Could not remove that folder.', 'error');
     } finally {
       setBusy(button, false);
     }
@@ -589,6 +711,22 @@
 
     const testButton = $('#testBtn');
     if (testButton) testButton.addEventListener('click', () => sendTestPage(testButton));
+
+    const sourceForm = $('#sourceForm');
+    if (sourceForm) {
+      sourceForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        addSource($('#sourceAddBtn'));
+      });
+    }
+
+    const sourceListHost = $('#sourceList');
+    if (sourceListHost) {
+      sourceListHost.addEventListener('click', (event) => {
+        const removeButton = event.target.closest('[data-remove-source]');
+        if (removeButton) removeSource(removeButton);
+      });
+    }
 
     const exportButton = $('#exportBtn');
     if (exportButton) exportButton.addEventListener('click', exportJobsCSV);

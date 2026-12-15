@@ -15,7 +15,9 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import __version__
+from . import config as config_mod
 from .printing import PrintError
+from .sources import links as link_mod
 
 log = logging.getLogger("printstation.web")
 
@@ -33,7 +35,8 @@ STATIC_TYPES = {
 }
 
 REMOTE_RE = r"([A-Za-z0-9_-]{4,})"
-FILE_PATH_RE = re.compile(rf"^/api/(thumb|download|file)/(drive|dropbox)/{REMOTE_RE}$")
+SOURCE_ID = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
+FILE_PATH_RE = re.compile(rf"^/api/(thumb|download|file)/({SOURCE_ID})/{REMOTE_RE}$")
 
 MAX_BODY = 512 * 1024
 
@@ -66,13 +69,16 @@ class RateLimiter:
 
 
 class App:
-    def __init__(self, cfg: dict, base: str, db, library, engine, urls: dict):
+    def __init__(self, cfg: dict, base: str, db, library, engine, urls: dict,
+                 config_path: str | None = None):
         self.cfg = cfg
         self.base = base
         self.db = db
         self.library = library
         self.engine = engine
         self.urls = urls
+        self.config_path = config_path or os.path.join(base, "config.json")
+        self._config_lock = threading.Lock()
         self.static_dir = os.path.join(base, "static")
         self.print_limiter = RateLimiter(
             max_events=int(cfg["access"].get("print_per_minute", 12)), window=60
@@ -102,11 +108,10 @@ class App:
 
     def sync_payload(self) -> dict:
         status = self.library.status()
-        known = {
-            "drive": {"status": "idle", "last_ok": None, "error": None, "count": 0, "detail": None},
-            "dropbox": {"status": "idle", "last_ok": None, "error": None, "count": 0, "detail": None},
-        }
-        for key, value in status.items():
+        known = {}
+        for source in config_mod.source_list(self.cfg):
+            key = source["id"]
+            value = status.get(key) or {}
             known[key] = {
                 "status": value.get("status") or "idle",
                 "last_ok": value.get("last_ok"),
@@ -115,6 +120,77 @@ class App:
                 "detail": value.get("detail"),
             }
         return known
+
+    def source_summaries(self) -> list[dict]:
+        """Public source metadata for the sidebar tabs."""
+        return [
+            {
+                "id": source["id"],
+                "type": source.get("type"),
+                "label": source.get("label") or source["id"],
+                "enabled": bool(source.get("enabled", True)),
+            }
+            for source in config_mod.source_list(self.cfg)
+        ]
+
+    def source_details(self) -> list[dict]:
+        """Admin source metadata, including the public folder link."""
+        out = []
+        for source in config_mod.source_list(self.cfg):
+            item = {
+                "id": source["id"],
+                "type": source.get("type"),
+                "label": source.get("label") or source["id"],
+                "enabled": bool(source.get("enabled", True)),
+            }
+            if source.get("type") == "drive":
+                item["folder_id"] = source.get("folder_id") or ""
+                item["url"] = (
+                    "https://drive.google.com/drive/folders/" + str(source.get("folder_id") or "")
+                )
+            else:
+                item["url"] = source.get("url") or ""
+            out.append(item)
+        return out
+
+    def add_source(self, raw_link: str, label: str = "") -> dict:
+        """Validate a pasted folder link, save it, and start indexing it."""
+        with self._config_lock:
+            sources = config_mod.source_list(self.cfg)
+            source = link_mod.build_source(raw_link, label, sources)
+            previous = self.cfg.get("sources")
+            self.cfg["sources"] = [*sources, source]
+            try:
+                config_mod.save(self.config_path, self.cfg)
+            except Exception:
+                self.cfg["sources"] = previous
+                raise
+        # The new source has no sync state yet, so a non-forced wake syncs it
+        # immediately without re-crawling folders that are already fresh.
+        self.library.request_sync(force=False)
+        return source
+
+    def remove_source(self, source_id: str) -> dict:
+        """Remove a folder source and everything indexed from it."""
+        with self._config_lock:
+            sources = config_mod.source_list(self.cfg)
+            source = next((item for item in sources if item["id"] == source_id), None)
+            if source is None:
+                raise APIError(404, "not_found", "Folder source not found.")
+            if self.library.sync_busy():
+                raise APIError(
+                    409, "sync_running",
+                    "A library sync is running. Wait for it to finish, then remove the folder.",
+                )
+            previous = self.cfg.get("sources")
+            self.cfg["sources"] = [item for item in sources if item["id"] != source_id]
+            try:
+                config_mod.save(self.config_path, self.cfg)
+            except Exception:
+                self.cfg["sources"] = previous
+                raise
+        self.library.remove_source(source_id)
+        return source
 
     def printer_summary(self) -> dict:
         try:
@@ -245,6 +321,7 @@ class Handler(BaseHTTPRequestHandler):
                 "subtitle": app.cfg.get("subtitle", ""),
                 "printer": app.printer_summary(),
                 "sync": app.sync_payload(),
+                "sources": app.source_summaries(),
                 "urls": app.urls,
                 "admin_available": local_client,
             }
@@ -260,7 +337,8 @@ class Handler(BaseHTTPRequestHandler):
             folder = (query.get("folder") or [None])[0]
             q = (query.get("q") or [None])[0]
             sort = (query.get("sort") or ["recent"])[0]
-            if source not in ("all", "drive", "dropbox"):
+            valid_sources = {item["id"] for item in config_mod.source_list(app.cfg)}
+            if source != "all" and source not in valid_sources:
                 source = "all"
             if sort not in ("recent", "name", "pages"):
                 sort = "recent"
@@ -296,6 +374,7 @@ class Handler(BaseHTTPRequestHandler):
                         "printer": app.cfg["printer"].get("preferred"),
                         "dry_run": bool(app.engine.dry_run),
                         "urls": app.urls,
+                        "sources": app.source_details(),
                     },
                 },
                 head=head,
@@ -424,6 +503,19 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/admin/sync":
                 self._require_admin(query, body)
                 self._send_json({"started": app.library.request_sync()})
+            elif path == "/api/admin/sources":
+                self._require_admin(query, body)
+                try:
+                    source = app.add_source(str(body.get("url") or ""),
+                                            str(body.get("label") or ""))
+                except ValueError as exc:
+                    raise APIError(400, "invalid_source", str(exc)) from None
+                self._send_json({"ok": True, "source": source})
+            elif re.match(rf"^/api/admin/sources/({SOURCE_ID})/remove$", path):
+                match = re.match(rf"^/api/admin/sources/({SOURCE_ID})/remove$", path)
+                self._require_admin(query, body)
+                source = app.remove_source(match.group(1))
+                self._send_json({"ok": True, "removed": source.get("id")})
             elif path == "/api/admin/print-test":
                 self._require_admin(query, body)
                 printer = body.get("printer") or None

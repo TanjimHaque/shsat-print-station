@@ -339,7 +339,7 @@ class PrintEngine:
     def _resolve(self, line: dict) -> dict:
         source = line.get("source")
         remote_id = line.get("remote_id")
-        if source not in ("drive", "dropbox") or not remote_id:
+        if not source or not remote_id:
             raise PrintError("Invalid file reference.")
         row = self.db.get_file_by_remote(source, remote_id)
         if not row:

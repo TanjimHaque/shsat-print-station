@@ -10,6 +10,7 @@ from portal import web
 class StubLibrary:
     def __init__(self):
         self.sync_requested = 0
+        self.removed = []
 
     def status(self):
         return {"drive": {"status": "ok", "last_ok": 100.0, "error": None, "count": 2}}
@@ -23,9 +24,15 @@ class StubLibrary:
             "total": 1,
         }
 
-    def request_sync(self):
+    def request_sync(self, force=True):
         self.sync_requested += 1
         return True
+
+    def sync_busy(self):
+        return False
+
+    def remove_source(self, source_id):
+        self.removed.append(source_id)
 
     def merge(self, rows):
         return b"%PDF-1.4 merged"
@@ -179,5 +186,71 @@ def test_sync_route(tmp_path):
         status, _ = request(server, "/api/sync", "POST", {})
         assert status == 200
         assert app.library.sync_requested == 1
+    finally:
+        server.shutdown()
+
+
+def test_health_lists_folder_sources(tmp_path):
+    server, _app = start_server(tmp_path)
+    try:
+        status, body = request(server, "/api/health")
+        assert status == 200
+        data = json.loads(body)
+        assert [source["id"] for source in data["sources"]] == ["drive", "dropbox"]
+        assert data["sources"][0]["label"] == "Fall 2026 - Common Core"
+    finally:
+        server.shutdown()
+
+
+def test_admin_add_and_remove_source(tmp_path):
+    server, app = start_server(tmp_path)
+    try:
+        link = "https://www.dropbox.com/scl/fo/newfolder/newkey?dl=0&rlkey=newrlkey"
+        status, body = request(
+            server, "/api/admin/sources", "POST",
+            {"key": "test-key", "url": link, "label": "Regents Prep"},
+        )
+        assert status == 200
+        data = json.loads(body)
+        source = data["source"]
+        assert source["type"] == "dropbox"
+        assert source["label"] == "Regents Prep"
+        assert source["url"].startswith("https://www.dropbox.com/scl/fo/newfolder/newkey")
+        assert app.library.sync_requested == 1
+        saved = config_mod.load(str(tmp_path / "config.json"))
+        assert any(item["id"] == source["id"] for item in saved["sources"])
+        status, body = request(server, "/api/health")
+        ids = [item["id"] for item in json.loads(body)["sources"]]
+        assert source["id"] in ids
+
+        status, body = request(
+            server, f"/api/admin/sources/{source['id']}/remove", "POST",
+            {"key": "test-key"},
+        )
+        assert status == 200
+        assert json.loads(body)["removed"] == source["id"]
+        assert app.library.removed == [source["id"]]
+        saved = config_mod.load(str(tmp_path / "config.json"))
+        assert all(item["id"] != source["id"] for item in saved["sources"])
+    finally:
+        server.shutdown()
+
+
+def test_admin_add_source_rejects_bad_or_duplicate_link(tmp_path):
+    server, _app = start_server(tmp_path)
+    try:
+        status, body = request(
+            server, "/api/admin/sources", "POST",
+            {"key": "test-key", "url": "https://drive.google.com/file/d/abc/view"},
+        )
+        assert status == 400
+        assert "file link" in json.loads(body)["detail"]
+        existing = config_mod.new_config()["sources"][0]["folder_id"]
+        status, body = request(
+            server, "/api/admin/sources", "POST",
+            {"key": "test-key", "url": f"https://drive.google.com/drive/folders/{existing}"},
+        )
+        assert status == 400
+        assert "already added" in json.loads(body)["detail"]
     finally:
         server.shutdown()

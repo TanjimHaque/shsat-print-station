@@ -169,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     db = DB(os.path.join(config_mod.data_dir(cfg, base), "library.db"))
     library = Library(cfg, db, base)
     engine = PrintEngine(cfg, db, base, library, dry_run=args.dry_run)
-    app = App(cfg, base, db, library, engine, build_urls(cfg["host"], cfg["port"] or 8080))
+    app = App(cfg, base, db, library, engine, build_urls(cfg["host"], cfg["port"] or 8080),
+              config_path=args.config)
 
     if args.sync_only:
         print("Refreshing the library...")

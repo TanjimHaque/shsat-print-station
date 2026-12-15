@@ -8,6 +8,9 @@ sends the job to the Kyocera printer. No more opening files one by one.
 - Tile grid of all PDFs from **Google Drive** (`Fall 2026 - Common Core`) and
   **Dropbox** (`SHSAT Weekly`), with thumbnails, page counts, search and folder
   navigation.
+- Add more folder links from **Admin → Folder sources**: paste a Google Drive or
+  Dropbox shared-folder link, give it a name, and it is indexed alongside the
+  others with its own tab and folder tree.
 - Copies per file (1–99), **double/single-sided**, **stapling**, paper size,
   tray, media type, quality, scale-to-fit.
 - One button sends every selected file as its own CUPS job. Job status and
@@ -40,7 +43,7 @@ under the SIL Open Font License.
 
 ## Install the Mac app (recommended)
 
-1. Download **Tanjim-Khans-Print-Station-1.6.0.dmg** from the Releases page.
+1. Download **Tanjim-Khans-Print-Station-1.7.0.dmg** from the Releases page.
 2. Open the DMG and drag **Tanjim's Khan's Print Station** to Applications.
 3. First launch: **right-click the app → Open** (then Open again). The app is not
    signed/notarized yet, so macOS asks this once. After that it opens normally.
@@ -75,7 +78,7 @@ Then, at the branch:
 
 1. Sign in to GitHub and open
    https://github.com/TanjimHaque/shsat-print-station/releases/latest
-2. Download **Tanjim-Khans-Print-Station-1.6.0.dmg** for the Mac app (recommended),
+2. Download **Tanjim-Khans-Print-Station-1.7.0.dmg** for the Mac app (recommended),
    or **print-station.zip** for the terminal install.
 3. Open the DMG and drag the app to Applications, or unzip the zip and follow
    **Install from the zip** below.
@@ -195,6 +198,7 @@ portal/
   web.py                  JSON API + static files
   sources/drive.py        Google Drive shared-folder adapter
   sources/dropbox.py      Dropbox shared-folder adapter
+  sources/links.py        Parse/validate pasted folder links
 static/                   the single-page front end (no build step)
 scripts/                  double-clickable install / run / service helpers
 tests/                    pytest suite
@@ -208,6 +212,23 @@ thumbnailed or printed, then keeps it in `data/cache`.
 
 ---
 
+## Add another folder
+
+1. Open **Admin** (the gear icon on the branch Mac, or **Admin settings** in the Mac app).
+2. In **Folder sources**, paste the folder link and optionally give it a name.
+3. Click **Add & index**. The app detects Google Drive vs Dropbox, gives the
+   source its own sidebar tab and folder tree, and syncs it immediately.
+4. When it finishes, staff see the new tab on the print station.
+
+- **Google Drive:** the folder must be shared with “Anyone with the link”. Paste
+  the folder link (`https://drive.google.com/drive/folders/...`), not a file link.
+- **Dropbox:** open the folder, choose **Share → Copy link**, and paste that
+  shared-folder link.
+- **Remove** deletes that source's index rows, cached copies and thumbnails from
+  this Mac; the cloud folder itself is never changed.
+- The list is saved in `config.json`; adding a folder does not require a restart.
+  The sync loop picks it up and only crawls folders whose own cache is stale.
+
 ## Configuration (`config.json`)
 
 | Key | Meaning |
@@ -215,10 +236,7 @@ thumbnailed or printed, then keeps it in `data/cache`.
 | `brand`, `subtitle` | Text in the app header. |
 | `host`, `port` | `0.0.0.0:8080` shares on the LAN. Use `--local` to bind to 127.0.0.1 only. |
 | `printer.preferred` | CUPS queue used by default. |
-| `sources.drive.folder_id` | Google Drive folder id (the long id in the share URL). |
-| `sources.drive.label` | Name shown in the sidebar. |
-| `sources.dropbox.url` | The shared-folder URL, exactly as Dropbox gives it. |
-| `sources.dropbox.label` | Name shown in the sidebar. |
+| `sources` | List of folder sources. Each entry has `id`, `type` (`drive` or `dropbox`), `enabled`, `label`, and either `folder_id` (Drive) or `url` (Dropbox). |
 | `sync.ttl_minutes` | How often the library refreshes. |
 | `sync.request_delay_ms` | Politeness delay between Google folder requests. |
 | `sync.max_drive_folders` | Safety cap on the crawl. |
@@ -230,7 +248,10 @@ thumbnailed or printed, then keeps it in `data/cache`.
 | `access.print_per_minute` | Per-IP print request limit. |
 | `cache.max_files_mb` / `cache.max_thumbs_mb` | Caps for the downloaded PDF and thumbnail caches; oldest files are evicted automatically. |
 
-If a folder link ever changes, update `sources.*` and refresh from the admin page.
+Add, label or remove folder links from **Admin → Folder sources**. The list is
+saved to `config.json`; each source gets its own tab and folder tree. Older
+single-object `sources` configs are migrated automatically. Avoid changing a
+source's `id` after it has been indexed, since cached rows and file URLs use it.
 
 ### CLI
 

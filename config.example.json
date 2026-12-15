@@ -6,18 +6,22 @@
   "printer": {
     "preferred": "Kyocera_TASKalfa_MZ5001i"
   },
-  "sources": {
-    "drive": {
+  "sources": [
+    {
+      "id": "drive",
+      "type": "drive",
       "enabled": true,
       "folder_id": "1xQBSsX2REtiB4tjl9orbinXuoGJr8MtB",
       "label": "Fall 2026 - Common Core"
     },
-    "dropbox": {
+    {
+      "id": "dropbox",
+      "type": "dropbox",
       "enabled": true,
       "url": "https://www.dropbox.com/scl/fo/r3uwrcpsqevp9f8i9k4ct/AGcqyh0zX9mkbqbTULtLQKo?dl=0&rlkey=g6sipejc0g1grjkawuzitzw7m",
       "label": "SHSAT Weekly"
     }
-  },
+  ],
   "sync": {
     "ttl_minutes": 360,
     "request_delay_ms": 150,

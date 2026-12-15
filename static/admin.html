@@ -93,6 +93,31 @@
 
       <div class="banners" id="adminBanners" hidden></div>
 
+      <section class="panel" aria-labelledby="sourcesHeading">
+        <div class="panel-head">
+          <h3 id="sourcesHeading">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            Folder sources
+          </h3>
+          <span class="panel-hint">Add another Google Drive or Dropbox folder</span>
+        </div>
+        <div class="panel-body">
+          <div class="source-list" id="sourceList"></div>
+          <form class="source-form" id="sourceForm" autocomplete="off">
+            <div class="field source-field-url">
+              <label class="field-label" for="sourceUrl">Folder link</label>
+              <input id="sourceUrl" type="text" inputmode="url" spellcheck="false" placeholder="Paste a Google Drive or Dropbox folder link">
+            </div>
+            <div class="field source-field-name">
+              <label class="field-label" for="sourceLabel">Name (optional)</label>
+              <input id="sourceLabel" type="text" maxlength="60" placeholder="e.g. Regents Prep">
+            </div>
+            <button type="submit" class="btn btn-primary" id="sourceAddBtn">Add &amp; index</button>
+          </form>
+          <p class="source-help">Google Drive: share the folder with “Anyone with the link”. Dropbox: open the folder and choose Share → Copy link. The app detects the type, indexes it alongside the others, and adds a tab for it.</p>
+        </div>
+      </section>
+
       <section class="panel" aria-labelledby="syncHeading">
         <div class="panel-head">
           <h3 id="syncHeading">

@@ -178,7 +178,9 @@ class DB:
 
     def all_files(self, sources: list[str] | None = None) -> list[dict]:
         with self._conn() as conn:
-            if sources:
+            if sources is not None:
+                if not sources:
+                    return []
                 marks = ",".join("?" * len(sources))
                 rows = conn.execute(
                     f"SELECT * FROM files WHERE source IN ({marks}) ORDER BY name", sources
@@ -186,6 +188,13 @@ class DB:
             else:
                 rows = conn.execute("SELECT * FROM files ORDER BY name").fetchall()
         return [dict(r) for r in rows]
+
+    def delete_source(self, source: str) -> None:
+        """Remove every indexed row and sync-state row for one source."""
+        with self._conn() as conn:
+            conn.execute("DELETE FROM files WHERE source=?", (source,))
+            conn.execute("DELETE FROM folders WHERE source=?", (source,))
+            conn.execute("DELETE FROM sync_state WHERE source=?", (source,))
 
     def all_folders(self) -> list[dict]:
         with self._conn() as conn:
@@ -307,6 +316,10 @@ class DB:
         with self._conn() as conn:
             row = conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
         return row["value"] if row else None
+
+    def delete_setting(self, key: str) -> None:
+        with self._conn() as conn:
+            conn.execute("DELETE FROM settings WHERE key=?", (key,))
 
     def set_setting(self, key: str, value: str) -> None:
         with self._conn() as conn:

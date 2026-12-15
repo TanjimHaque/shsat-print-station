@@ -133,22 +133,22 @@ def _listing(folder_id: str, delay: float) -> tuple[list[dict], list[dict]]:
     return parse_listing(body.decode("utf-8", "replace"))
 
 
-def crawl(config: dict, on_progress=None) -> tuple[list[dict], list[dict], list[str]]:
-    """Walk the shared folder tree.
+def crawl(config: dict, source: dict, on_progress=None) -> tuple[list[dict], list[dict], list[str]]:
+    """Walk one shared folder tree for *source*.
 
     Returns (files, folders, errors). Paths use `` / `` separators, e.g.
     ``Fall 2026 - Common Core / Fall Week 15 / Classwork / Grade 3 / ELA``.
     """
-    drive_cfg = config["sources"]["drive"]
-    root_id = drive_cfg["folder_id"]
-    label = drive_cfg.get("label") or "Google Drive"
+    source_id = source["id"]
+    root_id = source["folder_id"]
+    label = source.get("label") or "Google Drive"
     delay = config.get("sync", {}).get("request_delay_ms", 150) / 1000.0
     max_folders = int(config.get("sync", {}).get("max_drive_folders", 1000))
     workers = 6
 
     seen = {root_id}
     folders = [{
-        "id": f"drive:{root_id}",
+        "id": f"{source_id}:{root_id}",
         "path": label,
         "parent_path": "",
         "name": label,
@@ -182,7 +182,7 @@ def crawl(config: dict, on_progress=None) -> tuple[list[dict], list[dict], list[
                     child_path = f"{path}{PATH_SEP}{sub['name']}"
                     folders.append(
                         {
-                            "id": f"drive:{sub['id']}",
+                            "id": f"{source_id}:{sub['id']}",
                             "path": child_path,
                             "parent_path": path,
                             "name": sub["name"],
@@ -194,7 +194,7 @@ def crawl(config: dict, on_progress=None) -> tuple[list[dict], list[dict], list[
                 for f in found:
                     files.append(
                         {
-                            "id": f"drive:{f['id']}",
+                            "id": f"{source_id}:{f['id']}",
                             "remote_id": f["id"],
                             "folder_path": path,
                             "folder_name": path.rsplit(PATH_SEP, 1)[-1],
@@ -205,7 +205,7 @@ def crawl(config: dict, on_progress=None) -> tuple[list[dict], list[dict], list[
                             "mime": f["mime"],
                             "printable": f["printable"],
                             "why": f["why"],
-                            "rel_path": f"files/drive/{f['id']}{f['ext'] or '.pdf'}",
+                            "rel_path": f"files/{source_id}/{f['id']}{f['ext'] or '.pdf'}",
                             "meta_json": (
                                 '{"convert": true}' if f.get("office")
                                 else ('{"export": true}' if f.get("convertible") else None)

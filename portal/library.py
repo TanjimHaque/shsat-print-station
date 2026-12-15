@@ -55,7 +55,46 @@ class Library:
         self._thread: threading.Thread | None = None
         self._locks: dict[str, threading.Lock] = {}
         self._locks_lock = threading.Lock()
-        self.dropbox_root = self.db.get_setting("dropbox_root")
+        self.dropbox_roots: dict[str, str] = {}
+        self._load_dropbox_roots()
+
+    # --------------------------------------------------------------- sources
+    def sources(self) -> list[dict]:
+        return config_mod.source_list(self.cfg)
+
+    def source(self, source_id: str) -> dict | None:
+        return config_mod.source_by_id(self.cfg, source_id)
+
+    def source_type(self, source_id: str) -> str:
+        source = self.source(source_id)
+        if source and source.get("type"):
+            return str(source["type"])
+        return "dropbox" if source_id == "dropbox" else "drive"
+
+    def source_label(self, source_id: str) -> str:
+        source = self.source(source_id) or {}
+        if source.get("label"):
+            return str(source["label"])
+        return "Dropbox" if self.source_type(source_id) == "dropbox" else "Google Drive"
+
+    def _load_dropbox_roots(self) -> None:
+        """Map each Dropbox source to its extracted folder.
+
+        Older single-source installs stored one ``dropbox_root`` setting; it is
+        adopted for the original ``dropbox`` source until the next sync.
+        """
+        legacy = self.db.get_setting("dropbox_root")
+        roots: dict[str, str] = {}
+        for source in self.sources():
+            if source.get("type") != "dropbox":
+                continue
+            source_id = source["id"]
+            root = self.db.get_setting("dropbox_root:" + source_id)
+            if not root and source_id == "dropbox" and legacy:
+                root = legacy
+            if root:
+                roots[source_id] = root
+        self.dropbox_roots = roots
 
     # --------------------------------------------------------------- lifecycle
     def start(self) -> None:
@@ -67,19 +106,23 @@ class Library:
         self._stop.set()
         self._wake.set()
 
-    def request_sync(self) -> bool:
-        if self._sync_lock.locked():
-            return False
-        self._force.set()
+    def request_sync(self, force: bool = True) -> bool:
+        # Always leave the request pending so a source added while another sync
+        # is running is picked up as soon as that sync finishes.
+        if force:
+            self._force.set()
         self._wake.set()
-        return True
+        return not self._sync_lock.locked()
+
+    def sync_busy(self) -> bool:
+        return self._sync_lock.locked()
 
     def _needs_sync(self) -> bool:
         ttl = float(self.cfg.get("sync", {}).get("ttl_minutes", 360)) * 60
-        for source in ("drive", "dropbox"):
-            if not self.cfg["sources"][source].get("enabled", True):
+        for source in self.sources():
+            if not source.get("enabled", True):
                 continue
-            if not self.db.synced_recently(source, ttl):
+            if not self.db.synced_recently(source["id"], ttl):
                 return True
         return False
 
@@ -101,63 +144,78 @@ class Library:
             return {"started": False, "reason": "sync already running"}
         try:
             result = {}
-            if self.cfg["sources"]["drive"].get("enabled", True):
-                result["drive"] = self._sync_drive(force)
-            if self.cfg["sources"]["dropbox"].get("enabled", True):
-                result["dropbox"] = self._sync_dropbox(force)
+            for source in self.sources():
+                if not source.get("enabled", True):
+                    continue
+                source_id = source["id"]
+                source_type = source.get("type")
+                if source_type == "drive":
+                    result[source_id] = self._sync_drive(source, force)
+                elif source_type == "dropbox":
+                    result[source_id] = self._sync_dropbox(source, force)
+                else:
+                    message = f"Unsupported source type: {source_type or 'unknown'}"
+                    self.db.set_sync(source_id, "error", error=message)
+                    result[source_id] = {"error": message}
+            self._cleanup_dropbox_layout()
             return result
         finally:
             self._sync_lock.release()
 
-    def _sync_drive(self, force: bool) -> dict:
-        if not force and self.db.synced_recently("drive", self.cfg["sync"]["ttl_minutes"] * 60):
+    def _sync_drive(self, source: dict, force: bool) -> dict:
+        source_id = source["id"]
+        if not force and self.db.synced_recently(source_id, self.cfg["sync"]["ttl_minutes"] * 60):
             return {"skipped": True}
-        log.info("drive sync: crawling shared folder")
-        self.db.set_sync("drive", "syncing", started=True, detail="crawling folders")
+        log.info("drive sync [%s]: crawling shared folder", source_id)
+        self.db.set_sync(source_id, "syncing", started=True, detail="crawling folders")
         last = {"opened": 0, "folders": 0, "files": 0}
 
         def progress(opened, folders, files):
             last.update(opened=opened, folders=folders, files=files)
             if opened % 40 == 0:
-                self.db.set_sync("drive", "syncing",
-                                detail=f"{opened} folders scanned, {files} files found")
+                self.db.set_sync(source_id, "syncing",
+                                 detail=f"{opened} folders scanned, {files} files found")
 
         try:
-            files, folders, errors = drive_source.crawl(self.cfg, on_progress=progress)
+            files, folders, errors = drive_source.crawl(self.cfg, source, on_progress=progress)
             if not files and errors:
                 raise RuntimeError("; ".join(errors[:3]))
-            self.db.replace_source("drive", files, folders)
+            self.db.replace_source(source_id, files, folders)
             detail = f"{len(files)} files in {len(folders)} folders"
             if errors:
                 detail += f" ({len(errors)} folder errors)"
-            self.db.set_sync("drive", "ok", detail=detail)
-            log.info("drive sync ok: %s", detail)
+            self.db.set_sync(source_id, "ok", detail=detail)
+            log.info("drive sync [%s] ok: %s", source_id, detail)
             return {"files": len(files), "folders": len(folders), "errors": errors}
         except Exception as exc:  # noqa: BLE001
-            log.exception("drive sync failed")
-            self.db.set_sync("drive", "error", error=str(exc))
+            log.exception("drive sync [%s] failed", source_id)
+            self.db.set_sync(source_id, "error", error=str(exc))
             return {"error": str(exc)}
 
-    def _sync_dropbox(self, force: bool) -> dict:
-        if not force and self.db.synced_recently("dropbox", self.cfg["sync"]["ttl_minutes"] * 60):
+    def _sync_dropbox(self, source: dict, force: bool) -> dict:
+        source_id = source["id"]
+        if not force and self.db.synced_recently(source_id, self.cfg["sync"]["ttl_minutes"] * 60):
             return {"skipped": True}
-        log.info("dropbox sync: downloading shared folder")
-        self.db.set_sync("dropbox", "syncing", started=True, detail="downloading folder zip")
+        log.info("dropbox sync [%s]: downloading shared folder", source_id)
+        self.db.set_sync(source_id, "syncing", started=True, detail="downloading folder zip")
         try:
-            result = dropbox_source.sync(self.cfg, self.cache)
+            result = dropbox_source.sync(self.cfg, self.cache, source)
             files = result["files"]
-            folders = dropbox_source.build_folders(files, result["label"])
-            self.db.replace_source("dropbox", files, folders)
+            folders = dropbox_source.build_folders(files, result["label"], source_id)
+            self.db.replace_source(source_id, files, folders)
             root_rel = os.path.relpath(result["root"], self.base)
-            self.db.set_setting("dropbox_root", root_rel)
-            self.dropbox_root = root_rel
-            self._cleanup_dropbox_roots(keep=os.path.basename(result["root"]))
-            self.db.set_sync("dropbox", "ok", detail=f"{len(files)} files")
-            log.info("dropbox sync ok: %d files", len(files))
+            self.db.set_setting("dropbox_root:" + source_id, root_rel)
+            if source_id == "dropbox":
+                # Keep the old single-source setting pointing at the current copy.
+                self.db.set_setting("dropbox_root", root_rel)
+            self.dropbox_roots[source_id] = root_rel
+            dropbox_source.cleanup_roots(self.cache, source_id, result["root"])
+            self.db.set_sync(source_id, "ok", detail=f"{len(files)} files")
+            log.info("dropbox sync [%s] ok: %d files", source_id, len(files))
             return {"files": len(files)}
         except Exception as exc:  # noqa: BLE001
-            log.exception("dropbox sync failed")
-            self.db.set_sync("dropbox", "error", error=str(exc))
+            log.exception("dropbox sync [%s] failed", source_id)
+            self.db.set_sync(source_id, "error", error=str(exc))
             return {"error": str(exc)}
 
     def cleanup_cache(self) -> None:
@@ -211,30 +269,83 @@ class Library:
             except OSError:
                 pass
 
-    def _cleanup_dropbox_roots(self, keep: str) -> None:
+    def _cleanup_dropbox_layout(self) -> None:
+        """Drop pre-multi-source extracted folders that are no longer used."""
         base = os.path.join(self.cache, "dropbox")
+        if not os.path.isdir(base):
+            return
+        source_ids = {source["id"] for source in self.sources()
+                      if source.get("type") == "dropbox"}
+        protected = {
+            os.path.abspath(os.path.join(self.base, root))
+            for root in self.dropbox_roots.values() if root
+        }
         try:
-            entries = sorted(os.listdir(base), reverse=True)
+            entries = os.listdir(base)
         except OSError:
             return
-        keep_marked = 0
         for entry in entries:
-            if entry.startswith(".") or entry == keep:
+            if entry.startswith(".") or entry in source_ids:
                 continue
-            keep_marked += 1
-            if keep_marked > 1:
-                shutil.rmtree(os.path.join(base, entry), ignore_errors=True)
+            full = os.path.abspath(os.path.join(base, entry))
+            if any(path == full or path.startswith(full + os.sep) for path in protected):
+                continue
+            if os.path.isdir(full):
+                shutil.rmtree(full, ignore_errors=True)
+            else:
+                try:
+                    os.remove(full)
+                except OSError:
+                    pass
+
+    def remove_source(self, source_id: str) -> None:
+        """Forget one source: rows, sync state, thumbnails and cached copies."""
+        rows = self.db.all_files([source_id]) if source_id else []
+        for row in rows:
+            self._remove_artifacts(row)
+        self.db.delete_source(source_id)
+        root = self.dropbox_roots.pop(source_id, None)
+        if root:
+            full = os.path.abspath(os.path.join(self.base, root))
+            cache_abs = os.path.abspath(self.cache)
+            if full.startswith(cache_abs + os.sep):
+                shutil.rmtree(full, ignore_errors=True)
+        shutil.rmtree(os.path.join(self.cache, "files", source_id), ignore_errors=True)
+        if source_id == "dropbox":
+            self.db.delete_setting("dropbox_root")
+        self.db.delete_setting("dropbox_root:" + source_id)
+        self._cleanup_dropbox_layout()
+
+    def _remove_artifacts(self, row: dict) -> None:
+        row_id = str(row.get("id") or "")
+        if not row_id:
+            return
+        thumb = hashlib.sha1(row_id.encode("utf-8")).hexdigest()
+        converted = hashlib.sha1(("pdf:" + row_id).encode("utf-8")).hexdigest()
+        for path in (
+            os.path.join(self.cache, "thumbs", thumb + ".png"),
+            os.path.join(self.cache, "converted", converted + ".pdf"),
+        ):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
 
     # ------------------------------------------------------------------ status
     def status(self) -> dict:
-        return self.db.sync_status()
+        known = {source["id"] for source in self.sources()}
+        return {
+            key: value for key, value in self.db.sync_status().items() if key in known
+        }
 
     def query(self, source: str = "all", folder: str | None = None,
               q: str | None = None, sort: str = "recent") -> dict:
-        sources = None
-        if source in ("drive", "dropbox"):
+        configured = [item["id"] for item in self.sources()]
+        if source in configured:
             sources = [source]
-        files = self.db.all_files(sources)
+        else:
+            sources = configured
+        files = self.db.all_files(sources) if sources else []
         all_for_counts = files
 
         if folder:
@@ -254,7 +365,8 @@ class Library:
         else:
             files.sort(key=lambda f: (f["modified"] or "", (f["name"] or "").lower()), reverse=True)
 
-        folder_list = self.db.all_folders()
+        source_set = set(sources)
+        folder_list = [d for d in self.db.all_folders() if d["source"] in source_set]
         counts: dict[str, int] = {}
         for f in all_for_counts:
             counts[f["folder_path"]] = counts.get(f["folder_path"], 0) + 1
@@ -277,6 +389,11 @@ class Library:
                 }
             )
 
+        labels = {}
+        for item in self.sources():
+            labels[item["id"]] = item.get("label") or (
+                "Google Drive" if item.get("type") == "drive" else "Dropbox"
+            )
         out_files = []
         converter = self.conversion_available()
         for f in files:
@@ -289,11 +406,7 @@ class Library:
                 why = "Word/Office file - install LibreOffice to print it"
             elif needs_conversion:
                 why = None
-            label = (
-                self.cfg["sources"]["drive"].get("label", "Drive")
-                if src == "drive"
-                else self.cfg["sources"]["dropbox"].get("label", "Dropbox")
-            )
+            label = labels.get(src) or src
             out_files.append(
                 {
                     "id": f["id"],
@@ -353,10 +466,14 @@ class Library:
 
     # ------------------------------------------------------------- file access
     def _abs_path(self, row: dict) -> str:
-        if row["source"] == "dropbox":
-            if not self.dropbox_root:
-                raise RuntimeError("Dropbox library not downloaded yet; refresh the library.")
-            return os.path.join(self.base, self.dropbox_root, row["rel_path"])
+        source_id = row["source"]
+        if self.source_type(source_id) == "dropbox":
+            root = self.dropbox_roots.get(source_id)
+            if not root:
+                raise RuntimeError(
+                    "That Dropbox folder has not been downloaded yet; refresh the library."
+                )
+            return os.path.join(self.base, root, row["rel_path"])
         return os.path.join(self.cache, row["rel_path"])
 
     def _lock_for(self, key: str) -> threading.Lock:
@@ -367,7 +484,7 @@ class Library:
         path = self._abs_path(row)
         if os.path.exists(path) and os.path.getsize(path) > 0:
             return path
-        if row["source"] != "drive":
+        if self.source_type(row["source"]) != "drive":
             raise RuntimeError("That file is missing from the downloaded copy; refresh the library.")
         with self._lock_for(row["id"]):
             if os.path.exists(path) and os.path.getsize(path) > 0:
