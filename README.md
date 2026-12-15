@@ -35,6 +35,34 @@ under the SIL Open Font License.
 
 ---
 
+## Install the Mac app (recommended)
+
+1. Download **Tanjim-Khans-Print-Station-1.5.0.dmg** from the Releases page.
+2. Open the DMG and drag **Tanjim's Khan's Print Station** to Applications.
+3. First launch: **right-click the app → Open** (then Open again). The app is not
+   signed/notarized yet, so macOS asks this once. After that it opens normally.
+4. A small window opens and your browser opens the print station. Keep the
+   window open while people print.
+5. When you are done, click **Quit & free space** or close the window. That stops
+   the site and deletes the PDFs downloaded for printing that day. Your library
+   index, thumbnails, settings and Dropbox copy stay, so the next launch is fast.
+
+The window shows the Branch and Bonjour addresses to give staff. Staff still use
+the same website; nothing changes for them. If macOS asks about local network or
+incoming connections, choose **Allow**.
+
+- **Apple Silicon (arm64) Macs only** for now. Windows needs a separate build;
+  the current app uses macOS printing and Quick Look.
+- The app stores its settings and index in
+  `~/Library/Application Support/Tanjim's Khan's Print Station/`.
+- The Kyocera must be added in System Settings → Printers & Scanners.
+- If an older terminal install is already running, quit it first.
+
+The app is built with PyInstaller from `macapp/app.py`; the build script is
+`scripts/build-macos-app.sh`.
+
+---
+
 ## Access (the repository is private)
 
 The GitHub repository is **private**. The owner adds each branch coordinator's
@@ -44,8 +72,10 @@ Then, at the branch:
 
 1. Sign in to GitHub and open
    https://github.com/TanjimHaque/shsat-print-station/releases/latest
-2. Download **print-station.zip**.
-3. Unzip it and follow **Install from the zip** below.
+2. Download **Tanjim-Khans-Print-Station-1.5.0.dmg** for the Mac app (recommended),
+   or **print-station.zip** for the terminal install.
+3. Open the DMG and drag the app to Applications, or unzip the zip and follow
+   **Install from the zip** below.
 
 ### Terminal install (optional, needs a token)
 

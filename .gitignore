@@ -7,3 +7,6 @@ __pycache__/
 .DS_Store
 dist/
 *.log
+.build-venv/
+build/
+*.spec
