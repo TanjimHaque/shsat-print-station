@@ -209,7 +209,12 @@ class Handler(BaseHTTPRequestHandler):
             raise APIError(404, "not_found", "Front-end is not installed")
         with open(path, "rb") as fh:
             body = fh.read()
-        cache = "no-cache" if name.endswith(".html") else "public, max-age=3600"
+        # Revalidate code/CSS/HTML so an updated app shows up immediately; fonts
+        # and images can stay cached.
+        if name.endswith((".html", ".js", ".css")):
+            cache = "no-cache"
+        else:
+            cache = "public, max-age=86400"
         self._send_bytes(body, STATIC_TYPES[name], 200, {"Cache-Control": cache}, head=head)
 
     def _json_body(self) -> dict:
