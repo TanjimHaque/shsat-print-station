@@ -25,6 +25,7 @@ STATIC_TYPES = {
     "app.js": "application/javascript; charset=utf-8",
     "admin.js": "application/javascript; charset=utf-8",
     "styles.css": "text/css; charset=utf-8",
+    "theme.js": "application/javascript; charset=utf-8",
     "favicon.svg": "image/svg+xml",
     "logo.svg": "image/svg+xml",
     "fonts/jost-latin.woff2": "font/woff2",

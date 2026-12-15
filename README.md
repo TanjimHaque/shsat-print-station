@@ -13,6 +13,9 @@ sends the job to the Kyocera printer. No more opening files one by one.
 - One button sends every selected file as its own CUPS job. Job status and
   cancel live in the page.
 - Works on phones: scan the QR code in the Share panel.
+- Light and dark theme toggle in the header.
+- Folder tree sorted newest week first; expanding a folder never cascades open
+  every descendant.
 - Runs on any Mac on the same wifi; no accounts, no cloud hosting, no print
   dialog.
 
@@ -37,7 +40,7 @@ under the SIL Open Font License.
 
 ## Install the Mac app (recommended)
 
-1. Download **Tanjim-Khans-Print-Station-1.5.0.dmg** from the Releases page.
+1. Download **Tanjim-Khans-Print-Station-1.6.0.dmg** from the Releases page.
 2. Open the DMG and drag **Tanjim's Khan's Print Station** to Applications.
 3. First launch: **right-click the app → Open** (then Open again). The app is not
    signed/notarized yet, so macOS asks this once. After that it opens normally.
@@ -72,7 +75,7 @@ Then, at the branch:
 
 1. Sign in to GitHub and open
    https://github.com/TanjimHaque/shsat-print-station/releases/latest
-2. Download **Tanjim-Khans-Print-Station-1.5.0.dmg** for the Mac app (recommended),
+2. Download **Tanjim-Khans-Print-Station-1.6.0.dmg** for the Mac app (recommended),
    or **print-station.zip** for the terminal install.
 3. Open the DMG and drag the app to Applications, or unzip the zip and follow
    **Install from the zip** below.

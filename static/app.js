@@ -263,6 +263,7 @@
     healthFailed: false,
     errorDetail: '',
     expanded: new Set(),
+    foldersInitialized: false,
     libToken: 0,
     optionsMode: 'selection',
     optionsKey: null,
@@ -447,8 +448,24 @@
       else roots.push(node);
     });
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+    const weekNumber = (name) => {
+      const matches = String(name || '').match(/week\s*(\d+)/gi);
+      if (!matches) return null;
+      return Math.max.apply(null, matches.map((part) => parseInt(part.replace(/\D+/g, ''), 10)));
+    };
     const sortNodes = (nodes) => {
-      nodes.sort((a, b) => collator.compare(a.name, b.name));
+      nodes.sort((a, b) => {
+        const weekA = weekNumber(a.name);
+        const weekB = weekNumber(b.name);
+        if (weekA !== null && weekB !== null) {
+          if (weekA !== weekB) return weekB - weekA; // latest week first
+        } else if (weekA !== null) {
+          return -1;
+        } else if (weekB !== null) {
+          return 1;
+        }
+        return collator.compare(a.name, b.name);
+      });
       nodes.forEach((node) => sortNodes(node.children));
     };
     sortNodes(roots);
@@ -457,10 +474,16 @@
 
   function ensureFoldersExpanded() {
     const folders = state.library.folders || [];
-    folders.forEach((folder) => {
-      const depth = Number.isFinite(folder.depth) ? folder.depth : 0;
-      if (depth <= 1) state.expanded.add(folder.path);
-    });
+    // Reveal only the top-level folders on first load. Expanding a node must
+    // not cascade open its whole subtree.
+    if (!state.foldersInitialized && folders.length) {
+      state.foldersInitialized = true;
+      folders.forEach((folder) => {
+        const depth = Number.isFinite(folder.depth) ? folder.depth : 0;
+        if (depth === 0) state.expanded.add(folder.path);
+      });
+    }
+    // If a folder is selected, reveal the path to it.
     if (state.filters.folder) {
       let accumulated = '';
       state.filters.folder.split(' / ').forEach((part) => {
@@ -885,6 +908,10 @@
   function renderFolders() {
     const host = $('#folderTree');
     if (!host) return;
+    const sidebar = $('#sidebar');
+    const sidebarScroll = sidebar ? sidebar.scrollTop : 0;
+    const pageX = window.scrollX;
+    const pageY = window.scrollY;
     const counts = state.library.counts || {};
     const total = counts.files !== undefined && counts.files !== null
       ? counts.files
@@ -900,6 +927,10 @@
       + '</button></div></li>'
       + roots.map(folderNodeHTML).join('')
       + '</ul>';
+    if (sidebar) sidebar.scrollTop = sidebarScroll;
+    if (window.scrollX !== pageX || window.scrollY !== pageY) {
+      window.scrollTo(pageX, pageY);
+    }
   }
 
   function renderBreadcrumb() {
@@ -1818,9 +1849,21 @@
         const toggle = event.target.closest('[data-toggle-folder]');
         if (toggle) {
           const path = toggle.dataset.toggleFolder;
-          if (state.expanded.has(path)) state.expanded.delete(path);
-          else state.expanded.add(path);
+          if (state.expanded.has(path)) {
+            state.expanded.delete(path);
+            const prefix = path + ' / ';
+            Array.from(state.expanded).forEach((item) => {
+              if (item.indexOf(prefix) === 0) state.expanded.delete(item);
+            });
+          } else {
+            state.expanded.add(path);
+          }
           renderFolders();
+          const fresh = Array.from(folderTree.querySelectorAll('[data-toggle-folder]'))
+            .find((el) => el.dataset.toggleFolder === path);
+          if (fresh) {
+            try { fresh.focus({ preventScroll: true }); } catch (err) { fresh.focus(); }
+          }
           return;
         }
         const label = event.target.closest('[data-folder]');
