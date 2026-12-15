@@ -1,4 +1,4 @@
-# Print Station
+# Tanjim's Khan's Print Station
 
 A small self-hosted web app that turns the branch's shared course folders into a
 **print station**. Anyone on the branch wifi opens one page, sees every worksheet
@@ -15,6 +15,23 @@ sends the job to the Kyocera printer. No more opening files one by one.
 - Works on phones: scan the QR code in the Share panel.
 - Runs on any Mac on the same wifi; no accounts, no cloud hosting, no print
   dialog.
+
+## Hosting: keep it on a branch Mac
+
+Print Station has to run on a Mac on the **same wifi as the printer**, because it
+sends print jobs through CUPS on that Mac. **GitHub Pages cannot host it**: Pages
+only serves static files, so it cannot run the Python server, reach a branch
+printer, or hold the library. (Pages on a private repository also requires a paid
+GitHub plan.) GitHub Pages could only host a separate public landing page that
+points staff to each branch's local station.
+
+## Branding
+
+The header uses `brand` and `subtitle` from `config.json`. The default brand is
+**Tanjim's Khan's Print Station** with the subtitle *SHSAT · Common Core ·
+Regents*. The logo lives at `static/logo.svg` and the favicon at
+`static/favicon.svg`. The Jost and Montserrat fonts are bundled in `static/fonts`
+under the SIL Open Font License.
 
 ---
 

@@ -1,25 +1,44 @@
 /* ==========================================================================
-   SHSAT Print Station — styles
-   Light, print-shop inspired theme. No external assets, fonts, or icons.
+   Tanjim's Khan's Print Station — styles
+   Khan's Tutorial blue palette. Fonts are bundled locally (SIL OFL).
    ========================================================================== */
+
+@font-face {
+  font-family: "Jost";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("/static/fonts/jost-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: swap;
+  src: url("/static/fonts/montserrat-latin.woff2") format("woff2");
+}
 
 /* --------------------------------------------------------------------------
    1. Tokens & reset
    -------------------------------------------------------------------------- */
 :root {
-  --ink: #1f3a5f;
-  --ink-2: #16304f;
-  --accent: #2b6cb0;
-  --accent-hover: #255d99;
+  --ink: #0c2d6b;
+  --ink-2: #112954;
+  --accent: #2151a1;
+  --accent-hover: #183f86;
   --accent-soft: #e8f1fb;
-  --accent-softer: #f2f7fc;
-  --bg: #f6f7f9;
+  --accent-softer: #f4f9ff;
+  --sky: #58a8dc;
+  --sky-ink: #2f79b4;
+  --sky-soft: #eaf4fc;
+  --bg: #f9faff;
   --card: #ffffff;
-  --border: #e3e7ec;
-  --border-strong: #d3dae3;
-  --text: #1c2733;
-  --muted: #667382;
-  --muted-2: #8b96a3;
+  --border: #dfe8f3;
+  --border-strong: #c8d8ea;
+  --text: #14233b;
+  --muted: #5f7190;
+  --muted-2: #8a9bb5;
   --ok: #2f855a;
   --ok-bg: #e7f4ec;
   --warn: #b7791f;
@@ -29,11 +48,12 @@
   --radius: 10px;
   --radius-sm: 7px;
   --radius-lg: 14px;
-  --shadow-sm: 0 1px 2px rgba(16, 32, 54, 0.05);
-  --shadow: 0 5px 18px rgba(16, 32, 54, 0.09);
-  --shadow-lg: 0 18px 50px rgba(16, 32, 54, 0.2);
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --header-h: 61px;
+  --shadow-sm: 0 1px 2px rgba(10, 35, 78, 0.05);
+  --shadow: 0 5px 18px rgba(10, 35, 78, 0.09);
+  --shadow-lg: 0 18px 50px rgba(10, 35, 78, 0.2);
+  --font: "Jost", "Avenir Next", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-head: "Montserrat", "Avenir Next", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --header-h: 72px;
   --transition: 150ms ease;
   --selection-h: 0px;
   color-scheme: light;
@@ -64,6 +84,11 @@ body {
 
 h1, h2, h3, h4, p, ul, ol, figure {
   margin: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-head);
+  letter-spacing: -0.01em;
 }
 
 ul, ol {
@@ -329,7 +354,7 @@ select:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.14);
+  box-shadow: 0 0 0 3px rgba(33, 81, 161, 0.16);
 }
 
 /* --------------------------------------------------------------------------
@@ -346,6 +371,7 @@ textarea:focus {
   padding: 10px 20px;
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--border);
+  box-shadow: inset 0 3px 0 var(--accent);
   backdrop-filter: saturate(160%) blur(8px);
 }
 
@@ -357,32 +383,42 @@ textarea:focus {
 }
 
 .brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(150deg, var(--ink), #2b4f7d);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(31, 58, 95, 0.28);
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
   flex: none;
+  box-shadow: 0 2px 7px rgba(12, 45, 107, 0.22);
 }
 
 .brand-text h1 {
-  font-size: 16.5px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-  line-height: 1.15;
+  line-height: 1.02;
   color: var(--ink);
   white-space: nowrap;
 }
 
+.brand-text .brand-top {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sky-ink);
+}
+
+.brand-text .brand-main {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
 .brand-text p {
-  margin-top: 1px;
-  font-size: 11px;
+  margin-top: 3px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
@@ -749,7 +785,7 @@ textarea:focus {
 }
 
 .tree-row.is-active .tree-count {
-  background: rgba(43, 108, 176, 0.14);
+  background: rgba(33, 81, 161, 0.16);
   color: var(--accent);
 }
 
@@ -873,7 +909,7 @@ textarea:focus {
   white-space: nowrap;
 }
 
-.tag--classwork { --tag-bg: #e8f1fb; --tag-fg: #2b6cb0; --tag-bd: #cfe0f3; }
+.tag--classwork { --tag-bg: #e8f1fb; --tag-fg: #2151a1; --tag-bd: #cfe0f3; }
 .tag--homework { --tag-bg: #e7f4ec; --tag-fg: #2f855a; --tag-bd: #cbe8d6; }
 .tag--answers { --tag-bg: #fdf3e2; --tag-fg: #a86414; --tag-bd: #f2dfba; }
 .tag--workshop { --tag-bg: #f0eafb; --tag-fg: #6b46c1; --tag-bd: #ddcff5; }
@@ -2249,6 +2285,14 @@ body.sidebar-open {
   font-size: 16px;
 }
 
+.admin-topbar .brand-text .brand-main {
+  font-size: 18px;
+}
+
+.admin-topbar {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
 .admin-badge {
   padding: 2px 8px;
   border: 1px solid #f0dfbd;
@@ -2828,12 +2872,17 @@ body.sidebar-open {
   }
 
   .brand-mark {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
   }
 
-  .brand-text h1 {
-    font-size: 14.5px;
+  .brand-text .brand-main {
+    font-size: 16.5px;
+  }
+
+  .brand-text .brand-top {
+    font-size: 9px;
+    letter-spacing: 0.11em;
   }
 
   .status-chips {
@@ -3163,9 +3212,9 @@ body.sidebar-open {
 
 @media (max-width: 420px) {
   .brand-text h1 {
-    max-width: 150px;
-    white-space: normal;
-    line-height: 1.1;
+    max-width: 168px;
+    white-space: nowrap;
+    line-height: 1.05;
   }
 
   .status-chips {

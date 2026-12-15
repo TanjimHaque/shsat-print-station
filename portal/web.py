@@ -26,6 +26,9 @@ STATIC_TYPES = {
     "admin.js": "application/javascript; charset=utf-8",
     "styles.css": "text/css; charset=utf-8",
     "favicon.svg": "image/svg+xml",
+    "logo.svg": "image/svg+xml",
+    "fonts/jost-latin.woff2": "font/woff2",
+    "fonts/montserrat-latin.woff2": "font/woff2",
 }
 
 REMOTE_RE = r"([A-Za-z0-9_-]{4,})"
@@ -198,10 +201,9 @@ class Handler(BaseHTTPRequestHandler):
                          {"Cache-Control": "no-store"}, head=head)
 
     def _static(self, name: str, head: bool = False) -> None:
-        name = os.path.basename(name)
         if name not in STATIC_TYPES:
             raise APIError(404, "not_found", "No such file")
-        path = os.path.join(self.app.static_dir, name)
+        path = os.path.join(self.app.static_dir, *name.split("/"))
         if not os.path.exists(path):
             raise APIError(404, "not_found", "Front-end is not installed")
         with open(path, "rb") as fh:
@@ -233,6 +235,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = {
                 "ok": True,
                 "version": __version__,
+                "brand": app.cfg.get("brand", ""),
+                "subtitle": app.cfg.get("subtitle", ""),
                 "printer": app.printer_summary(),
                 "sync": app.sync_payload(),
                 "urls": app.urls,
@@ -279,6 +283,8 @@ class Handler(BaseHTTPRequestHandler):
                     "sync": app.sync_payload(),
                     "jobs": app.engine.jobs_payload(50),
                     "config": {
+                        "brand": app.cfg.get("brand", ""),
+                        "subtitle": app.cfg.get("subtitle", ""),
                         "port": app.cfg.get("port"),
                         "admin_key": app.cfg["access"]["admin_key"],
                         "printer": app.cfg["printer"].get("preferred"),

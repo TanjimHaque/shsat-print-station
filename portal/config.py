@@ -12,8 +12,8 @@ import os
 import secrets
 
 DEFAULT_CONFIG = {
-    "brand": "SHSAT Print Station",
-    "subtitle": "Fall 2026 - Common Core",
+    "brand": "Tanjim's Khan's Print Station",
+    "subtitle": "SHSAT · Common Core · Regents",
     "host": "0.0.0.0",
     "port": 8080,
     "printer": {"preferred": "Kyocera_TASKalfa_MZ5001i"},
@@ -90,8 +90,18 @@ def load(path: str, create: bool = True) -> dict:
     with open(path, "r", encoding="utf-8") as fh:
         user = json.load(fh)
     cfg = _merge(DEFAULT_CONFIG, user)
+    changed = False
+    # Existing installs saved the old brand into config.json; rebrand them once.
+    if cfg.get("brand") in ("", "SHSAT Print Station"):
+        cfg["brand"] = DEFAULT_CONFIG["brand"]
+        changed = True
+    if cfg.get("subtitle") in ("", "Fall 2026 - Common Core"):
+        cfg["subtitle"] = DEFAULT_CONFIG["subtitle"]
+        changed = True
     if not cfg.get("access", {}).get("admin_key"):
         cfg.setdefault("access", {})["admin_key"] = secrets.token_urlsafe(18)
+        changed = True
+    if changed:
         save(path, cfg)
     return cfg
 

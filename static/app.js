@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SHSAT Print Station — front-end application
+   Tanjim's Khan's Print Station — front-end application
    Vanilla ES2020. No dependencies, no build step, no external assets.
    Talks to the same-origin JSON API served by the Python backend.
    ========================================================================== */
@@ -1084,11 +1084,34 @@
   /* ------------------------------------------------------------------------
      12. Loading data
      ------------------------------------------------------------------------ */
+  function applyBrand(data) {
+    if (!data) return;
+    const brand = String(data.brand || '').trim();
+    const subtitle = String(data.subtitle || '').trim();
+    if (brand) {
+      document.title = brand;
+      const heading = $('#brandName');
+      if (heading) {
+        const parts = brand.match(/^(.*?)\s+(Print Station)$/i);
+        if (parts) {
+          heading.innerHTML = '<span class="brand-top">' + esc(parts[1]) + '</span><span class="brand-main">' + esc(parts[2]) + '</span>';
+        } else {
+          heading.textContent = brand;
+        }
+      }
+    }
+    if (subtitle) {
+      const sub = $('#brandSubtitle');
+      if (sub) sub.textContent = subtitle;
+    }
+  }
+
   async function loadHealth() {
     try {
       const data = await apiJSON('/api/health');
       state.health = data || null;
       state.healthFailed = false;
+      applyBrand(data);
       if (data && data.sync) state.sync = data.sync;
       renderStatusChips();
       renderSourceTabs();

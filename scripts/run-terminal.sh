@@ -61,7 +61,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-echo "  SHSAT Print Station"
+echo "  Tanjim's Khan's Print Station"
 echo "  ============================================================"
 "$PY" "$ROOT/server.py" &
 SERVER_PID=$!

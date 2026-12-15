@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installer / launcher for the SHSAT Print Station.
+# Installer / launcher for Tanjim's Khan's Print Station.
 #
 # The GitHub repository is PRIVATE. Either download print-station.zip from the
 # Releases page while signed in, or use a token:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print Station - a LAN print portal for course material.
+"""Tanjim's Khan's Print Station - a LAN print portal for course material.
 
 Run:  python3 server.py  [--port 8080] [--local] [--dry-run]
 """
@@ -122,7 +122,7 @@ def banner(app: App, server: Server) -> None:
     key = app.cfg["access"]["admin_key"]
     lines = [
         "",
-        f"  Print Station {__version__}",
+        f"  {app.cfg.get('brand', 'Print Station')} {__version__}",
         f"  ------------------------------------------------------------",
         f"  Local:    {urls['local']}",
         f"  Branch:   {urls['lan']}",

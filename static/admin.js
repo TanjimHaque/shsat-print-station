@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SHSAT Print Station — admin page
+   Tanjim's Khan's Print Station — admin page
    Reads the admin key from location.search, loads /api/admin/status, and
    renders sync, printers, jobs, and configuration. Vanilla ES2020.
    ========================================================================== */
@@ -16,6 +16,21 @@
   function esc(value) {
     if (value === null || value === undefined) return '';
     return String(value).replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
+  }
+
+  function applyBrand(config) {
+    if (!config || !config.brand) return;
+    const brand = String(config.brand);
+    document.title = brand + ' — Admin';
+    const heading = $('#adminBrandName');
+    if (heading) {
+      const parts = brand.match(/^(.*?)\s+(Print Station)$/i);
+      if (parts) {
+        heading.innerHTML = '<span class="brand-top">' + esc(parts[1]) + '</span><span class="brand-main">' + esc(parts[2]) + '</span>';
+      } else {
+        heading.textContent = brand;
+      }
+    }
   }
 
   function fmtNumber(value) {
@@ -443,6 +458,7 @@
         throw new AdminError(500, 'bad_response', 'The server returned an unexpected response.');
       }
       state.data = data;
+      applyBrand(data.config);
       renderAll();
       showContent();
       if (opts.quiet) announce('Admin status refreshed.');

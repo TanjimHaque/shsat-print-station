@@ -10,7 +10,7 @@ URL_FILE="$DATA/url.txt"
 
 clear 2>/dev/null || true
 echo ""
-echo "  Closing SHSAT Print Station"
+echo "  Closing Tanjim's Khan's Print Station"
 echo "  ============================================================"
 
 # If someone installed the old background service, stop it so it cannot restart.

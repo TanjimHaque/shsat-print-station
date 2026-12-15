@@ -1,6 +1,6 @@
 {
-  "brand": "SHSAT Print Station",
-  "subtitle": "Fall 2026 - Common Core",
+  "brand": "Tanjim's Khan's Print Station",
+  "subtitle": "SHSAT · Common Core · Regents",
   "host": "0.0.0.0",
   "port": 8080,
   "printer": {
