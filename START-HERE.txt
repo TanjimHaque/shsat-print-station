@@ -1,18 +1,14 @@
-TANJIM'S KHAN'S PRINT STATION — QUICK START
-=================================
+TANJIM'S KHAN'S PRINTSTATION — QUICK START
+=========================================
 
-ACCESS — THE GITHUB REPOSITORY IS PRIVATE
------------------------------------------
-Ask the owner to add your GitHub account as a collaborator.
-
-Then sign in to GitHub and download the latest release zip:
-  https://github.com/TanjimHaque/shsat-print-station/releases/latest
+Download the latest release zip:
+  https://github.com/TanjimHaque/tanjims-khans-printstation/releases/latest
 Unzip it and follow "OR INSTALL FROM THIS FOLDER" below.
 
 Terminal one-liner for people with a token (optional):
   TOKEN=ghp_...
   curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
-    "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
+    "https://api.github.com/repos/TanjimHaque/tanjims-khans-printstation/contents/scripts/install.sh?ref=main" \
     | PS_GITHUB_TOKEN=$TOKEN bash
 
 OR INSTALL FROM THIS FOLDER

@@ -6,7 +6,7 @@
 #
 #   TOKEN=ghp_...
 #   curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
-#     "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
+#     "https://api.github.com/repos/TanjimHaque/tanjims-khans-printstation/contents/scripts/install.sh?ref=main" \
 #     | PS_GITHUB_TOKEN=$TOKEN bash
 #
 # Installs to ~/Applications/shsat-print-station (first run), strips the macOS
@@ -24,8 +24,8 @@
 set -euo pipefail
 
 TARGET="${PS_INSTALL_DIR:-$HOME/Applications/shsat-print-station}"
-ZIP_URL="https://github.com/TanjimHaque/shsat-print-station/releases/latest/download/print-station.zip"
-SOURCE_URL="https://api.github.com/repos/TanjimHaque/shsat-print-station/zipball/main"
+ZIP_URL="https://github.com/TanjimHaque/tanjims-khans-printstation/releases/latest/download/print-station.zip"
+SOURCE_URL="https://api.github.com/repos/TanjimHaque/tanjims-khans-printstation/zipball/main"
 NO_START="${PS_NO_START:-}"
 UPDATE="${PS_UPDATE:-}"
 TOKEN="${PS_GITHUB_TOKEN:-}"

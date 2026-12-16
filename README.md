@@ -1,9 +1,8 @@
-# Tanjim's Khan's Print Station
+# Tanjim's Khan's Printstation
 
-A small self-hosted web app that turns the branch's shared course folders into a
-**print station**. Anyone on the branch wifi opens one page, sees every worksheet
-as a tile, picks the files, sets copies + finishing, and the Mac behind the page
-sends the job to the Kyocera printer. No more opening files one by one.
+I built this app at Khan's Tutorial to cut down on back-and-forth between instructors and branch coordinators about which worksheets to print, how many copies to make and whether a job was ready.
+
+Staff can search Google Drive and Dropbox from one page on the branch network, select several worksheets, set copies and finishing options for each, then send the batch to the printer and track each job.
 
 - Tile grid of all PDFs from **Google Drive** (`Fall 2026 - Common Core`) and
   **Dropbox** (`SHSAT Weekly`), with thumbnails, page counts, search and folder
@@ -69,15 +68,10 @@ The app is built with PyInstaller from `macapp/app.py`; the build script is
 
 ---
 
-## Access (the repository is private)
+## Download the latest release
 
-The GitHub repository is **private**. The owner adds each branch coordinator's
-GitHub account as a collaborator (**repo → Settings → Collaborators and teams**).
-
-Then, at the branch:
-
-1. Sign in to GitHub and open
-   https://github.com/TanjimHaque/shsat-print-station/releases/latest
+1. Open
+   https://github.com/TanjimHaque/tanjims-khans-printstation/releases/latest
 2. Download **Tanjim-Khans-Print-Station-1.7.0.dmg** for the Mac app (recommended),
    or **print-station.zip** for the terminal install.
 3. Open the DMG and drag the app to Applications, or unzip the zip and follow
@@ -90,7 +84,7 @@ A one-liner also works with a GitHub token that can see the repo:
 ```bash
 TOKEN=ghp_...
 curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
-  "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
+  "https://api.github.com/repos/TanjimHaque/tanjims-khans-printstation/contents/scripts/install.sh?ref=main" \
   | PS_GITHUB_TOKEN=$TOKEN bash
 ```
 
@@ -101,7 +95,7 @@ downloaded for printing. To update later:
 ```bash
 TOKEN=ghp_...
 curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
-  "https://api.github.com/repos/TanjimHaque/shsat-print-station/contents/scripts/install.sh?ref=main" \
+  "https://api.github.com/repos/TanjimHaque/tanjims-khans-printstation/contents/scripts/install.sh?ref=main" \
   | PS_GITHUB_TOKEN=$TOKEN PS_UPDATE=1 bash
 ```
 
